@@ -1165,6 +1165,20 @@ part = replace_once(
     "command payload ownership marker"
 )
 s = s[:a] + part + s[b:]
+
+# Deferred commands are transmitted by cmd_mgr_task_process(), not by
+# cmd_mgr_queue(). Mark their payload consumed there as well.
+worker = s.index("void cmd_mgr_task_process(")
+worker_end = s.index("static int cmd_mgr_run_callback(", worker)
+worker_part = s[worker:worker_end]
+worker_part = replace_once(
+    worker_part,
+    """            kfree(next->a2e_msg);""",
+    """            kfree(next->a2e_msg);
+            next->a2e_msg = NULL;""",
+    "deferred command payload ownership marker"
+)
+s = s[:worker] + worker_part + s[worker_end:]
 p.write_text(s)
 
 # If queueing fails before ownership transfers, rwnx_send_msg() releases
