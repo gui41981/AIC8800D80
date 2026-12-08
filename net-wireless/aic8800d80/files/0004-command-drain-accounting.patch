@@ -1,7 +1,7 @@
 diff --git a/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c b/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
 --- a/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
 +++ b/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
-@@ -280,8 +280,11 @@
+@@ -279,8 +279,11 @@
          }
  		else{
  			spin_lock_bh(&cmd_mgr->lock);
@@ -15,7 +15,7 @@ diff --git a/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c b/drivers/aic8800/aic8800_
  			if(cmd_mgr->queue_sz == 0){
                  rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);
              }
-@@ -399,8 +402,11 @@
+@@ -397,8 +400,11 @@
                  spin_unlock_bh(&cmd_mgr->lock);
              } else {
  				spin_lock_bh(&cmd_mgr->lock);
@@ -29,13 +29,13 @@ diff --git a/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c b/drivers/aic8800/aic8800_
  				if(cmd_mgr->queue_sz == 0){
                      rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);
                  }
-@@ -514,8 +520,9 @@
+@@ -512,8 +518,9 @@
  
      spin_lock_bh(&cmd_mgr->lock);
      list_for_each_entry_safe(cur, nxt, &cmd_mgr->cmds, list) {
--		list_del(&cur->list);
--		//cmd_mgr->queue_sz--;
-+		list_del_init(&cur->list);
+-        list_del(&cur->list);
+-        //cmd_mgr->queue_sz--;
++        list_del_init(&cur->list);
 +        if (cmd_mgr->queue_sz > 0)
 +            cmd_mgr->queue_sz--;
          if (!(cur->flags & RWNX_CMD_FLAG_NONBLOCK))
