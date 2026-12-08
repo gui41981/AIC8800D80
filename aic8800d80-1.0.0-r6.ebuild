@@ -1040,5 +1040,100 @@ p.write_text(s)
 
 print("AIC8800D80 r6 source patches applied.")
 PY
+
+    python3 - "${S}" <<'PYR14' || die "AIC8800D80 scan-state recovery patch failed"
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+
+def replace_once(text, old, new, label):
+    if text.count(old) == 1 and text.count(new) == 0:
+        return text.replace(old, new, 1)
+    if text.count(old) == 0 and text.count(new) == 1:
+        return text
+    raise SystemExit(f"{label}: unexpected source state")
+
+# Scan request: every failure before SCANU_START_REQ submission must unwind
+# the scan flag and both locally-owned message allocations.
+p = root / "drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c"
+s = p.read_text()
+
+s = replace_once(
+    s,
+    """                if (add_if_cfm.status != 0) {
+                    return -EIO;
+                }""",
+    """                if (add_if_cfm.status != 0) {
+                    err = -EIO;
+                    goto error;
+                }""",
+    "P2P interface confirmation failure"
+)
+
+s = replace_once(
+    s,
+    """        if (!ie_req)
+            return -ENOMEM;""",
+    """        if (!ie_req) {
+            err = -ENOMEM;
+            goto error;
+        }""",
+    "scan vendor-IE allocation failure"
+)
+
+s = replace_once(
+    s,
+    """    /* Send the SCANU_START_REQ message to LMAC FW */
+    return rwnx_send_msg(rwnx_hw, req, 1,  SCANU_START_CFM_ADDTIONAL, NULL);
+error:
+    if (req != NULL)
+        rwnx_msg_free(rwnx_hw, req);
+    if (ie_req != NULL)
+        rwnx_msg_free(rwnx_hw, ie_req);
+    return -ENOMEM;""",
+    """    /* Send the SCANU_START_REQ message to LMAC FW */
+    err = rwnx_send_msg(rwnx_hw, req, 1, SCANU_START_CFM_ADDTIONAL, NULL);
+    if (err)
+        rwnx_hw->scanning = 0;
+    return err;
+
+error:
+    if (req != NULL)
+        rwnx_msg_free(rwnx_hw, req);
+    if (ie_req != NULL)
+        rwnx_msg_free(rwnx_hw, ie_req);
+    rwnx_hw->scanning = 0;
+    return err ? err : -EIO;""",
+    "scan request error unwind"
+)
+
+# A stopped USB/SDIO bus must not be reported as a successful command send:
+# no firmware confirmation can arrive, so cfg80211 would otherwise retain
+# scanning=1 forever.
+start = s.index("int rwnx_send_msg(")
+end = s.index("static int rwnx_send_msg1(", start)
+send = s[start:end]
+send = replace_once(
+    send,
+    """        AICWFDBG(LOGERROR, "%s bus is down\\n", __func__);
+        return 0;""",
+    """        AICWFDBG(LOGERROR, "%s bus is down\\n", __func__);
+        return -ENODEV;""",
+    "USB-down send result"
+)
+send = replace_once(
+    send,
+    """        sdio_err("bus is down\\n");
+        return 0;""",
+    """        sdio_err("bus is down\\n");
+        return -ENODEV;""",
+    "SDIO-down send result"
+)
+s = s[:start] + send + s[end:]
+p.write_text(s)
+
+print("AIC8800D80: scan error paths clear scanning and preserve errors")
+PYR14
 }
 
