@@ -451,6 +451,29 @@ if s.count("if (!cmd) {") < 2:
 
 p.write_text(s)
 
+# 4. Failed platform initialization: do not leave a dangling global
+#    platform pointer or a stale rwnx_hw pointer in the USB device.
+p = Path("drivers/aic8800/aic8800_fdrv/usb_host.c")
+s = p.read_text()
+platform_init_old = """    ret = rwnx_platform_init(rwnx_plat, &drvdata);
+#if 0"""
+platform_init_new = """    ret = rwnx_platform_init(rwnx_plat, &drvdata);
+    if (ret) {
+        if (g_rwnx_plat == rwnx_plat)
+            g_rwnx_plat = NULL;
+        usbdev->rwnx_hw = NULL;
+        kfree(rwnx_plat);
+        return ret;
+    }
+#if 0"""
+if s.count(platform_init_old) == 1 and s.count(platform_init_new) == 0:
+    s = s.replace(platform_init_old, platform_init_new, 1)
+elif s.count(platform_init_old) == 0 and s.count(platform_init_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: failed platform-init cleanup: unexpected source state")
+p.write_text(s)
+
 print("AIC8800D80 r6 source patches applied.")
 PY
 }
