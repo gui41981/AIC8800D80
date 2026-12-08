@@ -636,6 +636,141 @@ else:
     raise RuntimeError(f"{p}: probe unwind block: unexpected source state")
 p.write_text(s)
 
+# 8. Bus initialization: validate kthread_run() results before dereferencing
+#    task_struct, and initialize work/tasklets before any failure can unwind.
+p = Path("drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c")
+s = p.read_text()
+
+work_old = """    INIT_WORK(&usb_dev->rx_urb_work, aicwf_usb_rx_urb_work);
+#ifdef CONFIG_USB_MSG_IN_EP
+\tif(usb_dev->msg_in_pipe){
+\t\tINIT_WORK(&usb_dev->msg_rx_urb_work, aicwf_usb_msg_rx_urb_work);
+\t}
+#endif
+
+    return ret;"""
+work_new = """    return ret;"""
+if s.count(work_old) == 1 and s.count(work_new) == 0:
+    s = s.replace(work_old, work_new, 1)
+elif s.count(work_old) == 0 and s.count(work_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: work initialization relocation: unexpected source state")
+
+usb_init_anchor = """    usb_dev->tx_free_count = 0;
+    usb_dev->tx_post_count = 0;
+
+    ret =  aicwf_usb_alloc_rx_urb(usb_dev);"""
+usb_init_replacement = """    usb_dev->tx_free_count = 0;
+    usb_dev->tx_post_count = 0;
+
+    INIT_WORK(&usb_dev->rx_urb_work, aicwf_usb_rx_urb_work);
+#ifdef CONFIG_USB_MSG_IN_EP
+    if (usb_dev->msg_in_pipe) {
+        INIT_WORK(&usb_dev->msg_rx_urb_work, aicwf_usb_msg_rx_urb_work);
+    }
+#endif
+
+    ret =  aicwf_usb_alloc_rx_urb(usb_dev);"""
+if s.count(usb_init_anchor) == 1 and s.count(usb_init_replacement) == 0:
+    s = s.replace(usb_init_anchor, usb_init_replacement, 1)
+elif s.count(usb_init_anchor) == 0 and s.count(usb_init_replacement) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: early work initialization: unexpected source state")
+p.write_text(s)
+
+bus_old = """    if(!bus_if->cmd_buf) {
+        ret = -ENOMEM;
+        AICWFDBG(LOGERROR, "proto_attach failed\\n");
+        goto fail;
+    }
+    memset(bus_if->cmd_buf, '\\0', CMD_BUF_MAX);"""
+bus_new = """    if(!bus_if->cmd_buf) {
+        ret = -ENOMEM;
+        AICWFDBG(LOGERROR, "proto_attach failed\\n");
+        goto fail;
+    }
+    memset(bus_if->cmd_buf, '\\0', CMD_BUF_MAX);
+
+#ifdef CONFIG_RX_TASKLET
+    tasklet_init(&bus_if->bus_priv.usb->recv_tasklet,
+        (void (*)(unsigned long))aicwf_tasklet_rxframes,
+        (unsigned long)bus_if->bus_priv.usb->rx_priv);
+#endif
+#ifdef CONFIG_TX_TASKLET
+    tasklet_init(&bus_if->bus_priv.usb->xmit_tasklet,
+        (void (*)(unsigned long))aicwf_tasklet_tx_process,
+        (unsigned long)bus_if->bus_priv.usb);
+#endif"""
+if s.count(bus_old) == 1 and s.count(bus_new) == 0:
+    s = s.replace(bus_old, bus_new, 1)
+elif s.count(bus_old) == 0 and s.count(bus_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: tasklet early initialization: unexpected source state")
+
+threads_old = """    bus_if->busrx_thread = kthread_run(usb_busrx_thread, (void *)bus_if->bus_priv.usb->rx_priv, "aicwf_busrx_thread");
+    bus_if->bustx_thread = kthread_run(usb_bustx_thread, (void *)bus_if, "aicwf_bustx_thread");
+
+#if 1"""
+threads_new = """    bus_if->busrx_thread = kthread_run(usb_busrx_thread, (void *)bus_if->bus_priv.usb->rx_priv, "aicwf_busrx_thread");
+    if (IS_ERR(bus_if->busrx_thread)) {
+        ret = PTR_ERR(bus_if->busrx_thread);
+        bus_if->busrx_thread = NULL;
+        goto fail;
+    }
+    bus_if->bustx_thread = kthread_run(usb_bustx_thread, (void *)bus_if, "aicwf_bustx_thread");
+    if (IS_ERR(bus_if->bustx_thread)) {
+        ret = PTR_ERR(bus_if->bustx_thread);
+        bus_if->bustx_thread = NULL;
+        goto fail;
+    }
+
+#if 1"""
+if s.count(threads_old) == 1 and s.count(threads_new) == 0:
+    s = s.replace(threads_old, threads_new, 1)
+elif s.count(threads_old) == 0 and s.count(threads_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: kthread result checks: unexpected source state")
+
+tasklets_old = """#ifdef CONFIG_RX_TASKLET//AIDEN tasklet
+\tAICWFDBG(LOGINFO, "%s use tasklet for rx \\r\\n", __func__);
+\ttasklet_init(&((bus_if->bus_priv.usb)->recv_tasklet),
+\t\t(void(*)(unsigned long))aicwf_tasklet_rxframes,
+\t\t(unsigned long)(bus_if->bus_priv.usb)->rx_priv);
+#endif
+
+#ifdef CONFIG_TX_TASKLET//AIDEN tasklet
+\ttasklet_init(&((bus_if->bus_priv.usb)->xmit_tasklet),
+\t\t(void(*)(unsigned long))aicwf_tasklet_tx_process,
+\t\t(unsigned long)(bus_if->bus_priv.usb));
+#endif"""
+if s.count(tasklets_old) == 1:
+    s = s.replace(tasklets_old, "", 1)
+elif s.count(tasklets_old) != 0:
+    raise RuntimeError(f"{p}: old tasklet block duplicated")
+
+late_checks = """    if (IS_ERR(bus_if->bustx_thread)) {
+        bus_if->bustx_thread  = NULL;
+        AICWFDBG(LOGERROR, "aicwf_bustx_thread run fail\\n");
+        goto fail;
+    }
+
+    if (IS_ERR(bus_if->busrx_thread)) {
+        bus_if->busrx_thread  = NULL;
+        AICWFDBG(LOGERROR, "aicwf_bustx_thread run fail\\n");
+        goto fail;
+    }
+"""
+if s.count(late_checks) == 1:
+    s = s.replace(late_checks, "", 1)
+elif s.count(late_checks) != 0:
+    raise RuntimeError(f"{p}: late kthread checks: unexpected source state")
+
+p.write_text(s)
+
 print("AIC8800D80 r6 source patches applied.")
 PY
 }
