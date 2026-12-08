@@ -474,6 +474,105 @@ else:
     raise RuntimeError(f"{p}: failed platform-init cleanup: unexpected source state")
 p.write_text(s)
 
+# 5. USB probe allocation failure: free the two vmalloc buffers,
+#    never pass the enclosing usb_dev allocation to vfree().
+p = Path("drivers/aic8800/aic8800_fdrv/aicwf_usb.c")
+s = p.read_text()
+alloc_old = """    if(!usb_dev->usb_tx_buf || !usb_dev->usb_rx_buf){
+        if(usb_dev->usb_tx_buf){
+            vfree(usb_dev);
+        }
+        
+        if(usb_dev->usb_tx_buf){
+            vfree(usb_dev);
+        }
+        
+        if(usb_dev){
+            kfree(usb_dev);
+        }
+        AICWFDBG(LOGERROR, "%s usb_tx_buf or usb_rx_buf vmalloc fail\\r\\n", __func__);
+        return -ENOMEM;
+    }"""
+alloc_new = """    if (!usb_dev->usb_tx_buf || !usb_dev->usb_rx_buf) {
+        vfree(usb_dev->usb_tx_buf);
+        vfree(usb_dev->usb_rx_buf);
+        kfree(usb_dev);
+        AICWFDBG(LOGERROR, "%s usb_tx_buf or usb_rx_buf vmalloc fail\\r\\n", __func__);
+        return -ENOMEM;
+    }"""
+if s.count(alloc_old) == 1 and s.count(alloc_new) == 0:
+    s = s.replace(alloc_old, alloc_new, 1)
+elif s.count(alloc_old) == 0 and s.count(alloc_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: USB probe allocation unwind: unexpected source state")
+
+# 6. Disconnect callback: protect the global platform pointer and balance
+#    the semaphore only when this callback actually acquired it.
+disc_old = """static void aicwf_usb_disconnect(struct usb_interface *intf)
+{
+    struct aic_usb_dev *usb_dev =
+            (struct aic_usb_dev *) usb_get_intfdata(intf);
+    AICWFDBG(LOGINFO, "%s Enter\\r\\n", __func__);
+
+\tif(g_rwnx_plat->wait_disconnect_cb == false){
+\t\tatomic_set(&aicwf_deinit_atomic, 0);
+\t\tdown(&aicwf_deinit_sem);
+\t}
+
+    if (!usb_dev){
+\t\tAICWFDBG(LOGERROR, "%s usb_dev is null \\r\\n", __func__);
+        return;
+    }"""
+disc_new = """static void aicwf_usb_disconnect(struct usb_interface *intf)
+{
+    struct aic_usb_dev *usb_dev =
+            (struct aic_usb_dev *) usb_get_intfdata(intf);
+    bool deinit_locked = false;
+
+    AICWFDBG(LOGINFO, "%s Enter\\r\\n", __func__);
+
+    if (!g_rwnx_plat || !g_rwnx_plat->wait_disconnect_cb) {
+        atomic_set(&aicwf_deinit_atomic, 0);
+        down(&aicwf_deinit_sem);
+        deinit_locked = true;
+    }
+
+    if (!usb_dev) {
+        AICWFDBG(LOGERROR, "%s usb_dev is null \\r\\n", __func__);
+        if (deinit_locked) {
+            up(&aicwf_deinit_sem);
+            atomic_set(&aicwf_deinit_atomic, 1);
+        }
+        return;
+    }"""
+if s.count(disc_old) == 1 and s.count(disc_new) == 0:
+    s = s.replace(disc_old, disc_new, 1)
+elif s.count(disc_old) == 0 and s.count(disc_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: USB disconnect entry: unexpected source state")
+
+disc_tail_old = """    kfree(usb_dev);
+\tAICWFDBG(LOGINFO, "%s exit\\r\\n", __func__);
+\tup(&aicwf_deinit_sem);
+\tatomic_set(&aicwf_deinit_atomic, 1);
+}"""
+disc_tail_new = """    kfree(usb_dev);
+    AICWFDBG(LOGINFO, "%s exit\\r\\n", __func__);
+    if (deinit_locked) {
+        up(&aicwf_deinit_sem);
+        atomic_set(&aicwf_deinit_atomic, 1);
+    }
+}"""
+if s.count(disc_tail_old) == 1 and s.count(disc_tail_new) == 0:
+    s = s.replace(disc_tail_old, disc_tail_new, 1)
+elif s.count(disc_tail_old) == 0 and s.count(disc_tail_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: USB disconnect exit: unexpected source state")
+p.write_text(s)
+
 print("AIC8800D80 r6 source patches applied.")
 PY
 }
