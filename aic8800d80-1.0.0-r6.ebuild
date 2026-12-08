@@ -876,6 +876,54 @@ else:
     raise RuntimeError(f"{p}: USB URB allocation errno: unexpected source state")
 p.write_text(s)
 
+# 12. Check every kthread_run() result before polling task state.
+#     The previous late checks dereferenced ERR_PTR before reaching IS_ERR().
+p = Path("drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c")
+s = p.read_text()
+usb_threads_old = """    bus_if->busrx_thread = kthread_run(usb_busrx_thread, (void *)bus_if->bus_priv.usb->rx_priv, "aicwf_busrx_thread");
+    bus_if->bustx_thread = kthread_run(usb_bustx_thread, (void *)bus_if, "aicwf_bustx_thread");
+
+#if 1"""
+usb_threads_new = """    bus_if->busrx_thread = kthread_run(usb_busrx_thread, (void *)bus_if->bus_priv.usb->rx_priv, "aicwf_busrx_thread");
+    if (IS_ERR(bus_if->busrx_thread)) {
+        ret = PTR_ERR(bus_if->busrx_thread);
+        bus_if->busrx_thread = NULL;
+        goto fail;
+    }
+    bus_if->bustx_thread = kthread_run(usb_bustx_thread, (void *)bus_if, "aicwf_bustx_thread");
+    if (IS_ERR(bus_if->bustx_thread)) {
+        ret = PTR_ERR(bus_if->bustx_thread);
+        bus_if->bustx_thread = NULL;
+        goto fail;
+    }
+
+#if 1"""
+if s.count(usb_threads_old) == 1 and s.count(usb_threads_new) == 0:
+    s = s.replace(usb_threads_old, usb_threads_new, 1)
+elif s.count(usb_threads_old) == 0 and s.count(usb_threads_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: USB thread launch block: unexpected source state")
+
+msg_thread_old = """        bus_if->msg_busrx_thread = kthread_run(usb_msg_busrx_thread, (void *)bus_if->bus_priv.usb->rx_priv, "aicwf_msg_busrx_thread");
+    }
+#endif"""
+msg_thread_new = """        bus_if->msg_busrx_thread = kthread_run(usb_msg_busrx_thread, (void *)bus_if->bus_priv.usb->rx_priv, "aicwf_msg_busrx_thread");
+        if (IS_ERR(bus_if->msg_busrx_thread)) {
+            ret = PTR_ERR(bus_if->msg_busrx_thread);
+            bus_if->msg_busrx_thread = NULL;
+            goto fail;
+        }
+    }
+#endif"""
+if s.count(msg_thread_old) == 1 and s.count(msg_thread_new) == 0:
+    s = s.replace(msg_thread_old, msg_thread_new, 1)
+elif s.count(msg_thread_old) == 0 and s.count(msg_thread_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: message RX thread launch: unexpected source state")
+p.write_text(s)
+
 print("AIC8800D80 r6 source patches applied.")
 PY
 }
