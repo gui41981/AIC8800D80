@@ -90,13 +90,13 @@ diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/drivers/aic8800/aic8800_
 +
      AICWFDBG(LOGINFO, "%s Enter\r\n", __func__);
  
--\tif(g_rwnx_plat->wait_disconnect_cb == false){
--\t\tatomic_set(&aicwf_deinit_atomic, 0);
--\t\tdown(&aicwf_deinit_sem);
--\t}
+-	if(g_rwnx_plat->wait_disconnect_cb == false){
+-		atomic_set(&aicwf_deinit_atomic, 0);
+-		down(&aicwf_deinit_sem);
+-	}
 -
 -    if (!usb_dev){
--\t\tAICWFDBG(LOGERROR, "%s usb_dev is null \r\n", __func__);
+-		AICWFDBG(LOGERROR, "%s usb_dev is null \r\n", __func__);
 +    if (!g_rwnx_plat || !g_rwnx_plat->wait_disconnect_cb) {
 +        atomic_set(&aicwf_deinit_atomic, 0);
 +        down(&aicwf_deinit_sem);
@@ -116,9 +116,9 @@ diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/drivers/aic8800/aic8800_
      vfree(usb_dev->usb_tx_buf);
      vfree(usb_dev->usb_rx_buf);
      kfree(usb_dev);
--\tAICWFDBG(LOGINFO, "%s exit\r\n", __func__);
--\tup(&aicwf_deinit_sem);
--\tatomic_set(&aicwf_deinit_atomic, 1);
+-	AICWFDBG(LOGINFO, "%s exit\r\n", __func__);
+-	up(&aicwf_deinit_sem);
+-	atomic_set(&aicwf_deinit_atomic, 1);
 +    AICWFDBG(LOGINFO, "%s exit\r\n", __func__);
 +    if (deinit_locked) {
 +        up(&aicwf_deinit_sem);
