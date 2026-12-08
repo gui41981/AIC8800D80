@@ -917,6 +917,86 @@ else:
     raise RuntimeError(f"{p}: TX aggregation disconnect cleanup: unexpected source state")
 p.write_text(s)
 
+
+# 13. Firmware-loader teardown: propagate kthread creation errors and stop
+#     RX before taking the bus down or releasing RX queues/buffers.
+p = Path("drivers/aic8800/aic_load_fw/aic_txrxif.c")
+s = p.read_text()
+
+for thread, label in (
+    ("bustx_thread", "firmware TX worker"),
+    ("busrx_thread", "firmware RX worker"),
+):
+    old = f"""    if (IS_ERR(bus_if->{thread})) {{
+        bus_if->{thread}  = NULL;"""
+    new = f"""    if (IS_ERR(bus_if->{thread})) {{
+        ret = PTR_ERR(bus_if->{thread});
+        bus_if->{thread} = NULL;"""
+    s = replace_once(s, old, new, label + " error propagation")
+
+# Stop the RX worker synchronously before changing bus state. This prevents
+# it from submitting URBs against a stopped bus during the old 500 ms delay.
+bus_old = """    printk("%s", __func__);
+
+\tmdelay(500);
+    bus_if = dev_get_drvdata(dev);
+    aicwf_bus_stop(bus_if);"""
+bus_new = """    printk("%s", __func__);
+
+    bus_if = dev_get_drvdata(dev);
+    if (bus_if->busrx_thread) {
+        complete_all(&bus_if->busrx_trgg);
+        send_sig(SIGTERM, bus_if->busrx_thread, 1);
+        kthread_stop(bus_if->busrx_thread);
+        bus_if->busrx_thread = NULL;
+    }
+    aicwf_bus_stop(bus_if);
+    mdelay(500);"""
+s = replace_once(s, bus_old, bus_new, "firmware RX worker shutdown")
+
+# RX teardown must stop the worker before freeing anything it can access.
+rx_old = """void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
+{
+    //struct reord_ctrl_info *reord_info, *tmp;
+    aicwf_frame_queue_flush(&rx_priv->rxq);
+    aicwf_recvframe_queue_deinit(&rx_priv->rxframes_freequeue);
+    if (rx_priv->recv_frames)
+        vfree(rx_priv->recv_frames);
+
+    if (rx_priv->usbdev->bus_if->busrx_thread) {
+        complete_all(&rx_priv->usbdev->bus_if->busrx_trgg);
+        send_sig(SIGTERM, rx_priv->usbdev->bus_if->busrx_thread, 1);
+        kthread_stop(rx_priv->usbdev->bus_if->busrx_thread);
+        rx_priv->usbdev->bus_if->busrx_thread = NULL;
+    }
+
+    kfree(rx_priv);
+    rx_priv = NULL;
+}"""
+rx_new = """void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
+{
+    if (!rx_priv)
+        return;
+
+    if (rx_priv->usbdev->bus_if->busrx_thread) {
+        complete_all(&rx_priv->usbdev->bus_if->busrx_trgg);
+        send_sig(SIGTERM, rx_priv->usbdev->bus_if->busrx_thread, 1);
+        kthread_stop(rx_priv->usbdev->bus_if->busrx_thread);
+        rx_priv->usbdev->bus_if->busrx_thread = NULL;
+    }
+
+    //struct reord_ctrl_info *reord_info, *tmp;
+    aicwf_frame_queue_flush(&rx_priv->rxq);
+    aicwf_recvframe_queue_deinit(&rx_priv->rxframes_freequeue);
+    if (rx_priv->recv_frames)
+        vfree(rx_priv->recv_frames);
+
+    kfree(rx_priv);
+}"""
+s = replace_once(s, rx_old, rx_new, "firmware RX teardown ordering")
+p.write_text(s)
+
+
 print("AIC8800D80 r6 source patches applied.")
 PY
 }
