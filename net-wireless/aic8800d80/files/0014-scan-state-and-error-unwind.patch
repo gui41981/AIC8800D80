@@ -1,0 +1,57 @@
+diff --git a/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+--- a/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
++++ b/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+@@ -4141,7 +4141,8 @@
+                    	*/
+ 
+                 if (add_if_cfm.status != 0) {
+-                    return -EIO;
++                    err = -EIO;
++                    goto error;
+                 }
+ 
+                 /* Save the index retrieved from LMAC */
+@@ -4179,8 +4180,10 @@
+         #else
+         ie_req = rwnx_msg_zalloc(SCANU_VENDOR_IE_REQ, TASK_SCANU, DRV_TASK_ID,
+                               sizeof(struct scanu_vendor_ie_req));
+-        if (!ie_req)
+-            return -ENOMEM;
++        if (!ie_req) {
++            err = -ENOMEM;
++            goto error;
++        }
+ 
+         ie_req->add_ie_len = param->ie_len;
+         ie_req->vif_idx = rwnx_vif->vif_index;
+@@ -4191,7 +4194,9 @@
+         req->add_ie_len = 0;
+         req->add_ies = 0;
+ 
+-        if ((err = rwnx_send_msg(rwnx_hw, ie_req, 1, SCANU_VENDOR_IE_CFM, NULL)))
++        err = rwnx_send_msg(rwnx_hw, ie_req, 1, SCANU_VENDOR_IE_CFM, NULL);
++        ie_req = NULL; /* rwnx_send_msg() consumes the message on every path */
++        if (err)
+             goto error;
+         #endif
+         }
+@@ -4214,13 +4219,19 @@
+     }
+ 
+     /* Send the SCANU_START_REQ message to LMAC FW */
+-    return rwnx_send_msg(rwnx_hw, req, 1,  SCANU_START_CFM_ADDTIONAL, NULL);
++    err = rwnx_send_msg(rwnx_hw, req, 1, SCANU_START_CFM_ADDTIONAL, NULL);
++    req = NULL; /* rwnx_send_msg() consumes the message on every path */
++    if (err)
++        rwnx_hw->scanning = 0;
++    return err;
++
+ error:
+     if (req != NULL)
+         rwnx_msg_free(rwnx_hw, req);
+     if (ie_req != NULL)
+         rwnx_msg_free(rwnx_hw, ie_req);
+-    return -ENOMEM;
++    rwnx_hw->scanning = 0;
++    return err ? err : -EIO;
+ }
