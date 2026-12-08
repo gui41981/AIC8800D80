@@ -10,17 +10,17 @@ diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/drivers/aic8800/aic8800_
              return;
          }
          spin_unlock_irqrestore(&rx_priv->msg_rxqlock, flags);
-@@ -902,6 +904,7 @@
+@@ -890,7 +892,6 @@
          aicwf_dev_skb_free(usb_buf->skb);
          usb_buf->skb = NULL;
          aicwf_usb_msg_rx_buf_put(usb_dev, usb_buf);
-+        return ret;
- 
+-
 -        mdelay(100);
++        return ret;
      }
      return 0;
  }
-@@ -932,8 +935,7 @@
+@@ -910,8 +911,7 @@
          if (aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)) {
              AICWFDBG(LOGERROR, "usb msg rx refill fail\\n");
 -            if (usb_dev->state != USB_UP_ST)
