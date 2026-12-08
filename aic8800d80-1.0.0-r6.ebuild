@@ -1496,7 +1496,7 @@ print("AIC8800D80: platform teardown is idempotent across disconnect and module 
 PYR18
 
 
-    python3 - "\${S}" <<'PYR19' || die "AIC8800D80 worker shutdown ordering patch failed"
+    python3 - "${S}" <<'PYR19' || die "AIC8800D80 worker shutdown ordering patch failed"
 import pathlib
 import re
 import sys
