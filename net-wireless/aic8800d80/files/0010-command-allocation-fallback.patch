@@ -1,0 +1,135 @@
+diff --git a/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+--- a/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
++++ b/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+@@ -11,6 +11,7 @@
+  */
+ 
+ #include "rwnx_msg_tx.h"
++#include <linux/slab.h>
+ #include "rwnx_mod_params.h"
+ #include "reg_access.h"
+ #ifdef CONFIG_RWNX_BFMER
+@@ -171,43 +172,60 @@
+     *center1 = primary + new_oft;
+ }
+ 
+-struct rwnx_cmd *rwnx_cmd_malloc(void){
+-	struct rwnx_cmd *cmd = NULL;
+-	unsigned long flags = 0;
+-
+-	spin_lock_irqsave(&cmd_array_lock, flags);
+-
+-	for(cmd_array_index = 0; cmd_array_index < RWNX_CMD_ARRAY_SIZE; cmd_array_index++){
+-		if(cmd_array[cmd_array_index].used == 0){
+-			AICWFDBG(LOGTRACE, "%s get cmd_array[%d]:%p \r\n", __func__, cmd_array_index,&cmd_array[cmd_array_index]);
+-			cmd = &cmd_array[cmd_array_index];
+-			cmd_array[cmd_array_index].used = 1;
+-			break;
+-		}
+-	}
+-
+-	if(cmd_array_index >= RWNX_CMD_HIGH_WATER_SIZE){
+-		AICWFDBG(LOGERROR, "%s cmd(%d) was pending...\r\n", __func__, cmd_array_index);
+-		mdelay(100);
+-	}
+-
+-	if(!cmd){
+-		AICWFDBG(LOGERROR, "%s array is empty...\r\n", __func__);
+-	}
+-
+-	spin_unlock_irqrestore(&cmd_array_lock, flags);
+-
+-	return cmd;
+-}
+-
+-void rwnx_cmd_free(struct rwnx_cmd *cmd){
+-	unsigned long flags = 0;
+-
+-	spin_lock_irqsave(&cmd_array_lock, flags);
+-	cmd->used = 0;
+-	cmd->flags = 0;
+-	AICWFDBG(LOGTRACE, "%s cmd_array[%d]:%p \r\n", __func__, cmd->array_id, cmd);
+-	spin_unlock_irqrestore(&cmd_array_lock, flags);
++struct rwnx_cmd *rwnx_cmd_malloc(void)
++{
++    struct rwnx_cmd *cmd = NULL;
++    unsigned long flags = 0;
++    int i;
++
++    spin_lock_irqsave(&cmd_array_lock, flags);
++
++    for (i = 0; i < RWNX_CMD_ARRAY_SIZE; i++) {
++        if (cmd_array[i].used == 0) {
++            cmd = &cmd_array[i];
++            cmd_array[i].used = 1;
++            AICWFDBG(LOGTRACE, "%s get cmd_array[%d]:%p \r\n",
++                     __func__, i, cmd);
++            break;
++        }
++    }
++
++    if (i >= RWNX_CMD_HIGH_WATER_SIZE)
++        AICWFDBG(LOGERROR, "%s cmd pool usage high (%d)\r\n", __func__, i);
++
++    spin_unlock_irqrestore(&cmd_array_lock, flags);
++
++    if (!cmd) {
++        cmd = kzalloc(sizeof(*cmd), GFP_ATOMIC);
++        if (cmd) {
++            cmd->array_id = -1;
++            cmd->used = 1;
++        } else {
++            AICWFDBG(LOGERROR, "%s command allocation failed\r\n", __func__);
++        }
++    }
++
++    return cmd;
++}
++
++void rwnx_cmd_free(struct rwnx_cmd *cmd)
++{
++    unsigned long flags = 0;
++
++    if (!cmd)
++        return;
++
++    if (cmd->array_id < 0) {
++        kfree(cmd);
++        return;
++    }
++
++    spin_lock_irqsave(&cmd_array_lock, flags);
++    cmd->used = 0;
++    cmd->flags = 0;
++    AICWFDBG(LOGTRACE, "%s cmd_array[%d]:%p \r\n",
++             __func__, cmd->array_id, cmd);
++    spin_unlock_irqrestore(&cmd_array_lock, flags);
+ }
+ 
+ 
+@@ -438,7 +456,11 @@
+ 
+     //nonblock = is_non_blocking_msg(msg->id);
+     nonblock = 0;//AIDEN
+-    cmd = rwnx_cmd_malloc();//kzalloc(sizeof(struct rwnx_cmd), nonblock ? GFP_ATOMIC : GFP_KERNEL);
++    cmd = rwnx_cmd_malloc();
++    if (!cmd) {
++        kfree(msg);
++        return -ENOMEM;
++    }
+     cmd->result  = -EINTR;
+     cmd->id      = msg->id;
+     cmd->reqid   = reqid;
+@@ -520,7 +542,11 @@
+ 
+     //nonblock = is_non_blocking_msg(msg->id);
+ 	nonblock = 0;
+-    cmd = rwnx_cmd_malloc();//kzalloc(sizeof(struct rwnx_cmd), nonblock ? GFP_ATOMIC : GFP_KERNEL);
++    cmd = rwnx_cmd_malloc();
++    if (!cmd) {
++        kfree(msg);
++        return -ENOMEM;
++    }
+     cmd->result  = -EINTR;
+     cmd->id      = msg->id;
+     cmd->reqid   = reqid;
