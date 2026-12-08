@@ -1,0 +1,175 @@
+diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+--- a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
++++ b/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+@@ -214,19 +214,35 @@
+ 
+ #ifdef AICWF_USB_SUPPORT
+     usb = bus_if->bus_priv.usb;
+-	aicwf_usb_cancel_all_urbs(usb);//AIDEN
+-
+-    if(g_rwnx_plat && g_rwnx_plat->enabled){
++    aicwf_usb_cancel_all_urbs(usb);
++
++    if (bus_if->bustx_thread) {
++        complete_all(&bus_if->bustx_trgg);
++        kthread_stop(bus_if->bustx_thread);
++        bus_if->bustx_thread = NULL;
++    }
++
++    aicwf_rx_stop(usb->rx_priv);
++
++#ifdef CONFIG_TX_TASKLET
++    if (bus_if->cmd_buf)
++        tasklet_kill(&usb->xmit_tasklet);
++#endif
++
++    if (g_rwnx_plat && g_rwnx_plat->enabled) {
+         rwnx_platform_deinit(usb->rwnx_hw);
+-    }else{
++        g_rwnx_plat->enabled = false;
++    } else {
+     	AICWFDBG(LOGINFO, "%s g_rwnx_plat->enabled is false\r\n", __func__);
+ 	}
+ 
+ #endif
+ #ifdef AICWF_SDIO_SUPPORT
+     sdiodev =bus_if->bus_priv.sdio;
+-    if(g_rwnx_plat && g_rwnx_plat->enabled)
++    if (g_rwnx_plat && g_rwnx_plat->enabled) {
+         rwnx_platform_deinit(sdiodev->rwnx_hw);
++        g_rwnx_plat->enabled = false;
++    }
+ #endif
+ 
+     if (bus_if->cmd_buf) {
+@@ -242,25 +258,12 @@
+         bus_if->cmd_buf = NULL;
+     }
+ 
+-    if (bus_if->bustx_thread) {
+-		AICWFDBG(LOGINFO, "%s stop to bustx_thread!! \r\n", __func__);
+-
+-
+-		complete_all(&bus_if->bustx_trgg);
+-        kthread_stop(bus_if->bustx_thread);
+-        bus_if->bustx_thread = NULL;
+-    }
+-
+     if (usb->rx_priv)
+         aicwf_rx_deinit(usb->rx_priv);
+ 
+     rwnx_cmd_mgr_deinit(&usb->cmd_mgr);
+ 
+-#ifdef CONFIG_TX_TASKLET//AIDEN tasklet
+-	tasklet_kill(&usb->xmit_tasklet);
+-#endif
+-
+-	AICWFDBG(LOGINFO, "%s Exit \n", __func__);
++    AICWFDBG(LOGINFO, "%s Exit \n", __func__);
+ }
+ 
+ void aicwf_frame_tx(void *dev, struct sk_buff *skb)
+@@ -1056,8 +1059,51 @@
+     }
+ }
+ #endif
++void aicwf_rx_stop(struct aicwf_rx_priv *rx_priv)
++{
++    if (!rx_priv || rx_priv->stopped)
++        return;
++
++    rx_priv->stopped = true;
++
++#ifdef AICWF_SDIO_SUPPORT
++    if (rx_priv->sdiodev && rx_priv->sdiodev->bus_if->busrx_thread) {
++        complete_all(&rx_priv->sdiodev->bus_if->busrx_trgg);
++        kthread_stop(rx_priv->sdiodev->bus_if->busrx_thread);
++        rx_priv->sdiodev->bus_if->busrx_thread = NULL;
++    }
++#endif
++
++#ifdef AICWF_USB_SUPPORT
++    if (rx_priv->usbdev) {
++        if (rx_priv->usbdev->bus_if->busrx_thread) {
++            complete_all(&rx_priv->usbdev->bus_if->busrx_trgg);
++            kthread_stop(rx_priv->usbdev->bus_if->busrx_thread);
++            rx_priv->usbdev->bus_if->busrx_thread = NULL;
++        }
++#ifdef CONFIG_USB_MSG_IN_EP
++        if (rx_priv->usbdev->msg_in_pipe &&
++            rx_priv->usbdev->bus_if->msg_busrx_thread) {
++            complete_all(&rx_priv->usbdev->bus_if->msg_busrx_trgg);
++            kthread_stop(rx_priv->usbdev->bus_if->msg_busrx_thread);
++            rx_priv->usbdev->bus_if->msg_busrx_thread = NULL;
++        }
++#endif
++#ifdef CONFIG_RX_TASKLET
++        if (rx_priv->usbdev->bus_if->cmd_buf)
++            tasklet_kill(&rx_priv->usbdev->recv_tasklet);
++#endif
++    }
++#endif
++}
++
+ void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
+ {
++    if (!rx_priv)
++        return;
++
++    aicwf_rx_stop(rx_priv);
++
+ #ifdef AICWF_RX_REORDER
+     struct reord_ctrl_info *reord_info, *tmp;
+ 
+@@ -1070,32 +1116,6 @@
+ 
+ #endif
+ 	AICWFDBG(LOGINFO, "stio rx thread\n");
+-#ifdef AICWF_SDIO_SUPPORT
+-    if (rx_priv->sdiodev->bus_if->busrx_thread) {
+-        complete_all(&rx_priv->sdiodev->bus_if->busrx_trgg);
+-        kthread_stop(rx_priv->sdiodev->bus_if->busrx_thread);
+-        rx_priv->sdiodev->bus_if->busrx_thread = NULL;
+-    }
+-#endif
+-#ifdef AICWF_USB_SUPPORT
+-
+-#ifdef CONFIG_RX_TASKLET//AIDEN tasklet
+-	tasklet_kill(&rx_priv->usbdev->recv_tasklet);
+-#endif
+-    if (rx_priv->usbdev->bus_if->busrx_thread) {
+-        complete_all(&rx_priv->usbdev->bus_if->busrx_trgg);
+-		kthread_stop(rx_priv->usbdev->bus_if->busrx_thread);
+-        rx_priv->usbdev->bus_if->busrx_thread = NULL;
+-    }
+-#ifdef CONFIG_USB_MSG_IN_EP
+-	if(rx_priv->usbdev->msg_in_pipe){
+-		if (rx_priv->usbdev->bus_if->msg_busrx_thread) {
+-			complete_all(&rx_priv->usbdev->bus_if->msg_busrx_trgg);
+-			kthread_stop(rx_priv->usbdev->bus_if->msg_busrx_thread);
+-			rx_priv->usbdev->bus_if->msg_busrx_thread = NULL;
+-		}
+-	}
+-#endif
+ #ifdef CONFIG_USB_RX_REASSEMBLE
+     if (rx_priv->rx_reassemble_skb) {
+         aicwf_dev_skb_free(rx_priv->rx_reassemble_skb);
+diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.h b/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.h
+--- a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.h
++++ b/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.h
+@@ -251,6 +251,7 @@
+ 	spinlock_t rxbuff_lock;
+ #endif
+ 
++    bool stopped;
+ };
+ 
+ static inline int aicwf_bus_start(struct aicwf_bus *bus)
+@@ -289,6 +290,7 @@
+ int aicwf_bus_init(uint bus_hdrlen, struct device *dev);
+ void aicwf_bus_deinit(struct device *dev);
+ void aicwf_tx_deinit(struct aicwf_tx_priv* tx_priv);
++void aicwf_rx_stop(struct aicwf_rx_priv *rx_priv);
+ void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv);
+ struct aicwf_tx_priv* aicwf_tx_init(void *arg);
+ struct aicwf_rx_priv* aicwf_rx_init(void *arg);
