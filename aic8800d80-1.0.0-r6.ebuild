@@ -893,6 +893,30 @@ else:
     raise RuntimeError(f"{p}: message RX thread launch: unexpected source state")
 p.write_text(s)
 
+# 12. USB disconnect: release the TX aggregation context after the bus
+#     threads and URBs have been stopped. The upstream USB path leaked it.
+p = Path("drivers/aic8800/aic8800_fdrv/aicwf_usb.c")
+s = p.read_text()
+disconnect_old = """    aicwf_bus_deinit(usb_dev->dev);
+    aicwf_usb_deinit(usb_dev);
+
+#ifdef CONFIG_GPIO_WAKEUP"""
+disconnect_new = """    aicwf_bus_deinit(usb_dev->dev);
+#ifdef CONFIG_USB_TX_AGGR
+    aicwf_tx_deinit(usb_dev->tx_priv);
+    usb_dev->tx_priv = NULL;
+#endif
+    aicwf_usb_deinit(usb_dev);
+
+#ifdef CONFIG_GPIO_WAKEUP"""
+if s.count(disconnect_old) == 1 and s.count(disconnect_new) == 0:
+    s = s.replace(disconnect_old, disconnect_new, 1)
+elif s.count(disconnect_old) == 0 and s.count(disconnect_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: TX aggregation disconnect cleanup: unexpected source state")
+p.write_text(s)
+
 print("AIC8800D80 r6 source patches applied.")
 PY
 }
