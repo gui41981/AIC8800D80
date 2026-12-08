@@ -573,6 +573,69 @@ else:
     raise RuntimeError(f"{p}: USB disconnect exit: unexpected source state")
 p.write_text(s)
 
+# 7. Probe unwind: avoid deinitializing the bus twice when bus_init()
+#    already unwinds its own failure, and clear the USB device drvdata.
+p = Path("drivers/aic8800/aic8800_fdrv/aicwf_usb.c")
+s = p.read_text()
+probe_old = """    int ret = 0;
+    struct usb_device *usb = interface_to_usbdev(intf);"""
+probe_new = """    int ret = 0;
+    bool bus_init_attempted = false;
+    bool bus_init_done = false;
+    struct usb_device *usb = interface_to_usbdev(intf);"""
+if s.count(probe_old) == 1 and s.count(probe_new) == 0:
+    s = s.replace(probe_old, probe_new, 1)
+elif s.count(probe_old) == 0 and s.count(probe_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: probe flags: unexpected source state")
+
+bus_init_old = """    ret = aicwf_bus_init(0, dev);
+    if (ret < 0) {
+        AICWFDBG(LOGERROR, "aicwf_bus_init err %d\\n", ret);
+        goto out_free_bus;
+    }
+
+    ret = aicwf_bus_start(bus_if);"""
+bus_init_new = """    bus_init_attempted = true;
+    ret = aicwf_bus_init(0, dev);
+    if (ret < 0) {
+        AICWFDBG(LOGERROR, "aicwf_bus_init err %d\\n", ret);
+        goto out_free_bus;
+    }
+    bus_init_done = true;
+
+    ret = aicwf_bus_start(bus_if);"""
+if s.count(bus_init_old) == 1 and s.count(bus_init_new) == 0:
+    s = s.replace(bus_init_old, bus_init_new, 1)
+elif s.count(bus_init_old) == 0 and s.count(bus_init_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: bus init tracking: unexpected source state")
+
+cleanup_old = """out_free_bus:
+    aicwf_bus_deinit(dev);
+    kfree(bus_if);"""
+cleanup_new = """out_free_bus:
+    if (bus_init_done) {
+        aicwf_bus_deinit(dev);
+    } else if (!bus_init_attempted && rx_priv) {
+        aicwf_rx_deinit(rx_priv);
+    }
+#ifdef CONFIG_USB_TX_AGGR
+    aicwf_tx_deinit(tx_priv);
+#endif
+    if (dev && bus_if)
+        dev_set_drvdata(dev, NULL);
+    kfree(bus_if);"""
+if s.count(cleanup_old) == 1 and s.count(cleanup_new) == 0:
+    s = s.replace(cleanup_old, cleanup_new, 1)
+elif s.count(cleanup_old) == 0 and s.count(cleanup_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: probe unwind block: unexpected source state")
+p.write_text(s)
+
 print("AIC8800D80 r6 source patches applied.")
 PY
 }
