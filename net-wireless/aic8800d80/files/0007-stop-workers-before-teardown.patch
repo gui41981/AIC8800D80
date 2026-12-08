@@ -1,13 +1,11 @@
 diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
 --- a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
 +++ b/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
-@@ -214,19 +214,35 @@
+@@ -214,7 +214,20 @@
  
  #ifdef AICWF_USB_SUPPORT
      usb = bus_if->bus_priv.usb;
 -	aicwf_usb_cancel_all_urbs(usb);//AIDEN
--
--    if(g_rwnx_plat && g_rwnx_plat->enabled){
 +    aicwf_usb_cancel_all_urbs(usb);
 +
 +    if (bus_if->bustx_thread) {
@@ -22,27 +20,10 @@ diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/drivers/aic8800/aic88
 +    if (bus_if->cmd_buf)
 +        tasklet_kill(&usb->xmit_tasklet);
 +#endif
-+
-+    if (g_rwnx_plat && g_rwnx_plat->enabled) {
+ 
+     if (g_rwnx_plat && g_rwnx_plat->enabled) {
          rwnx_platform_deinit(usb->rwnx_hw);
--    }else{
-+        g_rwnx_plat->enabled = false;
-+    } else {
-     	AICWFDBG(LOGINFO, "%s g_rwnx_plat->enabled is false\r\n", __func__);
- 	}
- 
- #endif
- #ifdef AICWF_SDIO_SUPPORT
-     sdiodev =bus_if->bus_priv.sdio;
--    if(g_rwnx_plat && g_rwnx_plat->enabled)
-+    if (g_rwnx_plat && g_rwnx_plat->enabled) {
-         rwnx_platform_deinit(sdiodev->rwnx_hw);
-+        g_rwnx_plat->enabled = false;
-+    }
- #endif
- 
-     if (bus_if->cmd_buf) {
-@@ -242,25 +258,12 @@
+@@ -245,25 +258,12 @@
          bus_if->cmd_buf = NULL;
      }
  
@@ -69,7 +50,7 @@ diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/drivers/aic8800/aic88
  }
  
  void aicwf_frame_tx(void *dev, struct sk_buff *skb)
-@@ -1056,8 +1059,51 @@
+@@ -1059,8 +1059,51 @@
      }
  }
  #endif
@@ -121,7 +102,7 @@ diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/drivers/aic8800/aic88
  #ifdef AICWF_RX_REORDER
      struct reord_ctrl_info *reord_info, *tmp;
  
-@@ -1070,32 +1116,6 @@
+@@ -1070,32 +1113,6 @@
  
  #endif
  	AICWFDBG(LOGINFO, "stio rx thread\n");
