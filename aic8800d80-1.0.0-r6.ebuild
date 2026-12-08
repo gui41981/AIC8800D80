@@ -1661,4 +1661,99 @@ p.write_text(s)
 print("AIC8800D80: USB TX/RX workers and tasklets stop before platform teardown")
 PYR19
 
+    python3 - "${S}" <<'PYR20' || die "AIC8800D80 command-manager shutdown synchronization patch failed"
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+
+def replace_once(text, old, new, label):
+    if text.count(old) == 1 and text.count(new) == 0:
+        return text.replace(old, new, 1)
+    if text.count(old) == 0 and text.count(new) == 1:
+        return text
+    raise SystemExit(f"{label}: unexpected source state")
+
+# Track synchronous senders so manager memory is not cleared while a sender
+# awakened by drain is still returning through cmd_mgr_queue().
+p = root / "drivers/aic8800/aic8800_fdrv/rwnx_cmds.h"
+s = p.read_text()
+if "#include <linux/wait.h>" not in s:
+    s = s.replace("#define _RWNX_CMDS_H_", "#define _RWNX_CMDS_H_\n\n#include <linux/atomic.h>\n#include <linux/wait.h>", 1)
+s = replace_once(
+    s,
+    "    u32 max_queue_sz;\n",
+    "    u32 max_queue_sz;\n    atomic_t active_waiters;\n    wait_queue_head_t waiters_wq;\n",
+    "command-manager waiter fields"
+)
+p.write_text(s)
+
+p = root / "drivers/aic8800/aic8800_fdrv/rwnx_cmds.c"
+s = p.read_text()
+s = replace_once(
+    s,
+    "    spin_lock_init(&cmd_mgr->lock);",
+    "    spin_lock_init(&cmd_mgr->lock);\n    atomic_set(&cmd_mgr->active_waiters, 0);\n    init_waitqueue_head(&cmd_mgr->waiters_wq);",
+    "command-manager waiter initialization"
+)
+
+# Reject new submissions once teardown starts, not just after a firmware crash.
+for fname, start, end in [
+    (p, "int cmd_mgr_queue_force_defer(", "void rwnx_msg_free_("),
+    (p, "static int cmd_mgr_queue(", "static int cmd_mgr_llind(")
+]:
+    a = s.index(start)
+    b = s.index(end, a)
+    part = s[a:b]
+    part = part.replace(
+        "cmd_mgr->state == RWNX_CMD_MGR_STATE_CRASHED",
+        "cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED"
+    )
+    s = s[:a] + part + s[b:]
+
+a = s.index("static int cmd_mgr_queue(")
+b = s.index("static int cmd_mgr_llind(", a)
+part = s[a:b]
+part = replace_once(
+    part,
+    "    if (!defer_push) {\n\t\tspin_unlock_bh(&cmd_mgr->lock);",
+    "    if (!defer_push) {\n        if (!(cmd->flags & RWNX_CMD_FLAG_NONBLOCK))\n            atomic_inc(&cmd_mgr->active_waiters);\n\t\tspin_unlock_bh(&cmd_mgr->lock);",
+    "count direct synchronous command waiters"
+)
+part = replace_once(
+    part,
+    "        #endif\n    } else {\n        cmd->result = 0;",
+    "        #endif\n        if (atomic_dec_and_test(&cmd_mgr->active_waiters))\n            wake_up_all(&cmd_mgr->waiters_wq);\n    } else {\n        cmd->result = 0;",
+    "release direct synchronous command waiter"
+)
+s = s[:a] + part + s[b:]
+
+# Stop submissions, drain and flush the worker, then wait for direct senders
+# before destroying the workqueue or clearing manager storage.
+s = replace_once(
+    s,
+    "void rwnx_cmd_mgr_deinit(struct rwnx_cmd_mgr *cmd_mgr)\n{\n    if(cmd_mgr->print && cmd_mgr->drain){",
+    "void rwnx_cmd_mgr_deinit(struct rwnx_cmd_mgr *cmd_mgr)\n{\n    spin_lock_bh(&cmd_mgr->lock);\n    cmd_mgr->state = RWNX_CMD_MGR_STATE_DEINIT;\n    spin_unlock_bh(&cmd_mgr->lock);\n\n    if(cmd_mgr->print && cmd_mgr->drain){",
+    "close command manager before drain"
+)
+s = replace_once(
+    s,
+    "        flush_workqueue(cmd_mgr->cmd_wq);\n        destroy_workqueue(cmd_mgr->cmd_wq);",
+    "        flush_workqueue(cmd_mgr->cmd_wq);\n        wait_event(cmd_mgr->waiters_wq, atomic_read(&cmd_mgr->active_waiters) == 0);\n        destroy_workqueue(cmd_mgr->cmd_wq);",
+    "wait for synchronous senders before manager destruction"
+)
+p.write_text(s)
+
+# Wakeup-source pointers are cleared by platform teardown. Treat NULL as
+# an inactive source rather than passing it into the PM core.
+p = root / "drivers/aic8800/aic8800_fdrv/rwnx_wakelock.c"
+s = p.read_text()
+s = replace_once(s, "\t__pm_stay_awake(ws);", "\tif (ws)\n\t\t__pm_stay_awake(ws);", "NULL-safe wakeup lock")
+s = replace_once(s, "\t__pm_relax(ws);\n}", "\tif (ws)\n\t\t__pm_relax(ws);\n}", "NULL-safe wakeup unlock")
+s = replace_once(s, "\t__pm_wakeup_event(ws, msec);", "\tif (ws)\n\t\t__pm_wakeup_event(ws, msec);", "NULL-safe timed wakeup")
+p.write_text(s)
+
+print("AIC8800D80: command shutdown waits for synchronous senders; wakeup helpers accept NULL")
+PYR20
 }
+
