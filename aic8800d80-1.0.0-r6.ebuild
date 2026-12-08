@@ -1159,8 +1159,8 @@ b = s.index("static int cmd_mgr_llind(", a)
 part = s[a:b]
 part = replace_once(
     part,
-    """        kfree(cmd->a2e_msg);""",
-    """        kfree(cmd->a2e_msg);
+    """\t\tkfree(cmd->a2e_msg);""",
+    """\t\tkfree(cmd->a2e_msg);
         cmd->a2e_msg = NULL;""",
     "command payload ownership marker"
 )
