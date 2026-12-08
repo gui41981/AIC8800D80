@@ -1436,3 +1436,62 @@ print("AIC8800D80: command drain and completion share safe list ownership")
 PYR17
 }
 
+    python3 - "${S}" <<'PYR18' || die "AIC8800D80 platform teardown idempotency patch failed"
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+
+def replace_once(text, old, new, label):
+    if text.count(old) == 1 and text.count(new) == 0:
+        return text.replace(old, new, 1)
+    if text.count(old) == 0 and text.count(new) == 1:
+        return text
+    raise SystemExit(f"{label}: unexpected source state")
+
+# USB disconnect and module unload can both reach platform_deinit().
+# Mark the platform disabled immediately after its resources are released,
+# so usb_deregister()'s synchronous disconnect callback cannot deinit twice.
+p = root / "drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c"
+s = p.read_text()
+s = replace_once(
+    s,
+    """    if(g_rwnx_plat && g_rwnx_plat->enabled){
+        rwnx_platform_deinit(usb->rwnx_hw);
+    }else{""",
+    """    if (g_rwnx_plat && g_rwnx_plat->enabled) {
+        rwnx_platform_deinit(usb->rwnx_hw);
+        g_rwnx_plat->enabled = false;
+    } else {""",
+    "USB bus platform teardown state"
+)
+s = replace_once(
+    s,
+    """    if(g_rwnx_plat && g_rwnx_plat->enabled)
+        rwnx_platform_deinit(sdiodev->rwnx_hw);""",
+    """    if (g_rwnx_plat && g_rwnx_plat->enabled) {
+        rwnx_platform_deinit(sdiodev->rwnx_hw);
+        g_rwnx_plat->enabled = false;
+    }""",
+    "SDIO bus platform teardown state"
+)
+p.write_text(s)
+
+p = root / "drivers/aic8800/aic8800_fdrv/aicwf_usb.c"
+s = p.read_text()
+s = replace_once(
+    s,
+    """    if(g_rwnx_plat && g_rwnx_plat->enabled){
+        rwnx_platform_deinit(g_rwnx_plat->usbdev->rwnx_hw);
+    }""",
+    """    if (g_rwnx_plat && g_rwnx_plat->enabled) {
+        rwnx_platform_deinit(g_rwnx_plat->usbdev->rwnx_hw);
+        g_rwnx_plat->enabled = false;
+    }""",
+    "module-exit platform teardown state"
+)
+p.write_text(s)
+
+print("AIC8800D80: platform teardown is idempotent across disconnect and module exit")
+PYR18
+
