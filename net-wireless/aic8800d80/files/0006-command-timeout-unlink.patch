@@ -1,1 +1,93 @@
-DIFF
+diff --git a/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c b/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+--- a/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
++++ b/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+@@ -123,6 +123,7 @@
+ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+ {
+ 	int ret = 0;
++    long wait_ret;
+ #ifdef AICWF_SDIO_SUPPORT
+     struct aic_sdio_dev *sdiodev = container_of(cmd_mgr, struct aic_sdio_dev, cmd_mgr);
+ #endif
+@@ -258,24 +259,32 @@
+         }
+         #else
+         unsigned long tout = msecs_to_jiffies(RWNX_80211_CMD_TIMEOUT_MS/*AIDEN workaround* cmd_mgr->queue_sz*/);
+-        if (!wait_for_completion_killable_timeout(&cmd->complete, tout)) {
+-            printk(KERN_CRIT"%s cmd timed-out cmd_mgr->queue_sz:%d\n", __func__,cmd_mgr->queue_sz);
++        wait_ret = wait_for_completion_killable_timeout(&cmd->complete, tout);
++        if (wait_ret <= 0) {
++            ret = wait_ret == 0 ? -ETIMEDOUT : -EINTR;
++            if (wait_ret == 0)
++                printk(KERN_CRIT"%s cmd timed-out cmd_mgr->queue_sz:%d\n", __func__,cmd_mgr->queue_sz);
+         #ifdef AICWF_SDIO_SUPPORT
+-            ret = aicwf_sdio_writeb(sdiodev, SDIOWIFI_WAKEUP_REG, 2);
+-            if (ret < 0) {
+-                sdio_err("reg:%d write failed!\n", SDIOWIFI_WAKEUP_REG);
++            if (wait_ret == 0) {
++                int wake_ret = aicwf_sdio_writeb(sdiodev, SDIOWIFI_WAKEUP_REG, 2);
++                if (wake_ret < 0)
++                    sdio_err("reg:%d write failed!\n", SDIOWIFI_WAKEUP_REG);
+             }
+         #endif
+-
+             cmd_dump(cmd);
+             spin_lock_bh(&cmd_mgr->lock);
+-            
+             cmd_mgr->state = RWNX_CMD_MGR_STATE_CRASHED;
+             if (!(cmd->flags & RWNX_CMD_FLAG_DONE)) {
+-                cmd->result = -ETIMEDOUT;
++                cmd->result = ret;
+                 cmd_complete(cmd_mgr, cmd);
+             }
+-			ret = -ETIMEDOUT;
++            if (!list_empty(&cmd->list)) {
++                list_del_init(&cmd->list);
++                if (cmd_mgr->queue_sz > 0)
++                    cmd_mgr->queue_sz--;
++            }
++            if (cmd_mgr->queue_sz == 0)
++                rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);
+             spin_unlock_bh(&cmd_mgr->lock);
+         }
+ 		else{
+@@ -351,6 +360,7 @@
+     struct rwnx_cmd_mgr *cmd_mgr = container_of(work, struct rwnx_cmd_mgr, cmdWork);
+     struct rwnx_cmd *cur, *next = NULL;
+     unsigned long tout;
++    long wait_ret;
+ 
+     RWNX_DBG(RWNX_FN_ENTRY_STR);
+ 
+@@ -389,17 +399,27 @@
+             next->a2e_msg = NULL;
+ 
+             tout = msecs_to_jiffies(RWNX_80211_CMD_TIMEOUT_MS * cmd_mgr->queue_sz);
+-            if (!wait_for_completion_killable_timeout(&next->complete, tout)) {
+-                printk(KERN_CRIT"%s cmd timed-out cmd_mgr->queue_sz:%d\n", __func__, cmd_mgr->queue_sz);
++            wait_ret = wait_for_completion_killable_timeout(&next->complete, tout);
++            if (wait_ret <= 0) {
++                if (wait_ret == 0)
++                    printk(KERN_CRIT"%s cmd timed-out cmd_mgr->queue_sz:%d\n", __func__, cmd_mgr->queue_sz);
+                 cmd_dump(next);
+                 spin_lock_bh(&cmd_mgr->lock);
+-                //AIDEN  workaround
+                 cmd_mgr->state = RWNX_CMD_MGR_STATE_CRASHED;
+                 if (!(next->flags & RWNX_CMD_FLAG_DONE)) {
+-                    next->result = -ETIMEDOUT;
++                    next->result = wait_ret == 0 ? -ETIMEDOUT : -EINTR;
+                     cmd_complete(cmd_mgr, next);
+                 }
++                if (!list_empty(&next->list)) {
++                    list_del_init(&next->list);
++                    if (cmd_mgr->queue_sz > 0)
++                        cmd_mgr->queue_sz--;
++                }
++                if (cmd_mgr->queue_sz == 0)
++                    rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);
+                 spin_unlock_bh(&cmd_mgr->lock);
++                rwnx_cmd_free(next);
++                break;
+             } else {
+ 				spin_lock_bh(&cmd_mgr->lock);
+                 if (!list_empty(&next->list)) {
