@@ -1,0 +1,48 @@
+diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+--- a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
++++ b/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+@@ -759,7 +759,6 @@
+         usb_err("usb rx urb submit fail %d\n", ret);
+         aicwf_usb_rx_buf_put(usb_dev, usb_buf);
+-        mdelay(100);
+         return ret;
+@@ -818,7 +817,6 @@
+         usb_err("usb rx urb submit fail %d\n", ret);
+         aicwf_usb_rx_buf_put(usb_dev, usb_buf);
+-        mdelay(100);
+         return ret;
+@@ -891,7 +889,6 @@
+         usb_err("usb rx urb submit fail %d\n", ret);
+         aicwf_usb_rx_buf_put(usb_dev, usb_buf);
+-        mdelay(100);
+         return ret;
+@@ -1236,7 +1233,7 @@
+-    set_cpu_ret = set_cpus_allowed_ptr(current, cpumask_of(1));
++    set_cpu_ret = 0;
+@@ -1303,7 +1300,7 @@
+-    set_cpu_ret = set_cpus_allowed_ptr(current, cpumask_of(1));
++    set_cpu_ret = 0;
+diff --git a/drivers/aic8800/aic_zlp_quirk/aic_zlp_quirk.c b/drivers/aic8800/aic_zlp_quirk/aic_zlp_quirk.c
+--- a/drivers/aic8800/aic_zlp_quirk/aic_zlp_quirk.c
++++ b/drivers/aic8800/aic_zlp_quirk/aic_zlp_quirk.c
+@@ -10,7 +10,7 @@
+-#define AIC_USB_VENDOR_ID	0x368b
++#define AIC_USB_VENDOR_ID	0xa69c
+@@ -69,7 +69,8 @@
+ 	if (le16_to_cpu(udev->descriptor.idVendor) != AIC_USB_VENDOR_ID ||
+-	    le16_to_cpu(udev->descriptor.idProduct) != AIC_USB_PRODUCT_ID)
++	    (le16_to_cpu(udev->descriptor.idProduct) != 0x8d80 &&
++	    le16_to_cpu(udev->descriptor.idProduct) != AIC_USB_PRODUCT_ID))
+@@ -120,7 +121,7 @@
+-		pr_info("enabled ZLP on the first 368b:8d81 ACL bulk OUT URB\n");
++		pr_info("enabled ZLP on the first a69c:8d81 ACL bulk OUT URB\n");
+@@ -173,7 +174,7 @@
+-	pr_info("attached to system btusb for USB device 368b:8d81\n");
++	pr_info("attached to system btusb for USB device a69c:8d81\n");
+@@ -188,7 +189,7 @@
+-	pr_info("attached USB submit fallback for device 368b:8d81 interface 0\n");
++	pr_info("attached USB submit fallback for device a69c:8d81 interface 0\n");
+@@ -230,4 +231,5 @@
+-MODULE_ALIAS("usb:v368Bp8D81d*dc*dsc*dp*ic*isc*ip*in*");
++MODULE_ALIAS("usb:va69cp8D81d*dc*dsc*dp*ic*isc*ip*in*");
++MODULE_ALIAS("usb:va69cp8D80d*dc*dsc*dp*ic*isc*ip*in*");
