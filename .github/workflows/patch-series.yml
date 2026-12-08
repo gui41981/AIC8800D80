@@ -22,7 +22,13 @@ jobs:
         run: |
           for patchfile in net-wireless/aic8800d80/files/*.patch; do
             echo "Applying $patchfile"
-            patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/$patchfile"
+            if [[ "$patchfile" == *0009-defer-command-queue.patch ]]; then
+              sed -n '130,190p' source/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+            fi
+            if ! patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/$patchfile"; then
+              cat source/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c.rej 2>/dev/null || true
+              exit 1
+            fi
           done
 
       - name: Check ebuild uses eapply instead of embedded Python
