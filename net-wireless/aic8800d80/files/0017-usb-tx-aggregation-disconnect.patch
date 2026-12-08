@@ -1,0 +1,13 @@
+diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+--- a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
++++ b/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+@@ -2571,7 +2571,11 @@
+ 
+     aicwf_bus_deinit(usb_dev->dev);
++#ifdef CONFIG_USB_TX_AGGR
++    aicwf_tx_deinit(usb_dev->tx_priv);
++    usb_dev->tx_priv = NULL;
++#endif
+     aicwf_usb_deinit(usb_dev);
+ 
+ #ifdef CONFIG_GPIO_WAKEUP
