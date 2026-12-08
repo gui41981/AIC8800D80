@@ -1,8 +1,9 @@
 diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
 --- a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
 +++ b/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
-@@ -2571,7 +2571,11 @@
- 
+@@ -2563,6 +2563,10 @@
+ 	}
+ #endif
      aicwf_bus_deinit(usb_dev->dev);
 +#ifdef CONFIG_USB_TX_AGGR
 +    aicwf_tx_deinit(usb_dev->tx_priv);
