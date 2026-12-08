@@ -244,8 +244,8 @@ import re
 p = Path("drivers/aic8800/aic8800_fdrv/aicwf_usb.c")
 s = p.read_text()
 s, count = re.subn(r"^[ \t]*mdelay\(100\);[ \t]*\n", "", s, flags=re.M)
-if count not in (0, 3):
-    raise RuntimeError(f"{p}: expected 3 original or 0 already-patched USB mdelay(100), found {count}")
+if count not in (0, 2, 3):
+    raise RuntimeError(f"{p}: expected 3 original, 2 with the former external patch, or 0 already-patched USB mdelay(100), found {count}")
 
 # RX message queue overflow: return the buffer to the pool and refill the URB.
 def replace_once(text, old, new, label):
