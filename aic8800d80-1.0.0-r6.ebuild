@@ -19,7 +19,7 @@ src_unpack() {
     unpack "${P}.tar.gz"
 }
 
-src_prepare() {
+aic8800_src_prepare_r2() {
     default
 
     python3 - "${S}" <<'PYR2' || die "AIC8800D80 source preparation failed"
@@ -184,23 +184,6 @@ print("AIC8800D80 -r2 source changes applied and verified")
 PYR2
 }
 
-src_compile() {
-    local -a modlist=(
-        "aic_load_fw=kernel/drivers/net/wireless/aic8800:drivers/aic8800:drivers/aic8800/aic_load_fw:modules"
-        "aic8800_fdrv=kernel/drivers/net/wireless/aic8800:drivers/aic8800:drivers/aic8800/aic8800_fdrv:modules"
-        "aic_zlp_quirk=kernel/drivers/bluetooth/aic8800:drivers/aic8800:drivers/aic8800/aic_zlp_quirk:modules"
-    )
-
-    local -a modargs=(
-        "KDIR=${KV_OUT_DIR}"
-        "KVER=${KV_FULL}"
-        "CONFIG_PLATFORM_UBUNTU=y"
-        "CONFIG_USE_FW_REQUEST=y"
-    )
-
-    linux-mod-r1_src_compile
-}
-
 src_install() {
     linux-mod-r1_src_install
 
@@ -251,7 +234,7 @@ PYR3
 }
 
 src_prepare() {
-    default
+    aic8800_src_prepare_r2
 
     python3 - <<'PY'
 from pathlib import Path
@@ -263,6 +246,37 @@ s = p.read_text()
 s, count = re.subn(r"^[ \t]*mdelay\(100\);[ \t]*\n", "", s, flags=re.M)
 if count != 3:
     raise RuntimeError(f"{p}: expected 3 USB mdelay(100), found {count}")
+
+# RX message queue overflow: return the buffer to the pool and refill the URB.
+def replace_once(text, old, new, label):
+    if text.count(old) == 1 and text.count(new) == 0:
+        return text.replace(old, new, 1)
+    if text.count(old) == 0 and text.count(new) == 1:
+        return text
+    raise RuntimeError(f"{p}: {label}: unexpected source state")
+
+s = replace_once(
+    s,
+    """            aicwf_dev_skb_free(skb);\n            return;\n        }\n        spin_unlock_irqrestore(&rx_priv->msg_rxqlock, flags);""",
+    """            aicwf_dev_skb_free(skb);\n            aicwf_usb_msg_rx_buf_put(usb_dev, usb_buf);\n            aicwf_usb_msg_rx_submit_all_urb_(usb_dev);\n            return;\n        }\n        spin_unlock_irqrestore(&rx_priv->msg_rxqlock, flags);""",
+    "message RX overflow recovery"
+)
+
+# Propagate usb_submit_urb() failures instead of reporting success.
+s = replace_once(
+    s,
+    """        aicwf_usb_msg_rx_buf_put(usb_dev, usb_buf);\n\n    }\n    return 0;\n}""",
+    """        aicwf_usb_msg_rx_buf_put(usb_dev, usb_buf);\n        return ret;\n    }\n    return 0;\n}""",
+    "message RX URB submit error propagation"
+)
+
+# Stop refill immediately after a failed submit; do not spin on the buffer pool.
+s = replace_once(
+    s,
+    """            if (usb_dev->state != USB_UP_ST)\n                return;""",
+    """            return;""",
+    "message RX refill failure handling"
+)
 p.write_text(s)
 
 # 2. Command queue: defer behind existing commands using the driver's
