@@ -811,6 +811,37 @@ else:
     raise RuntimeError(f"{p}: early tasklet initialization: unexpected source state")
 p.write_text(s)
 
+# 11. Bus teardown: wake and stop RX workers before freeing rx_priv.
+#     They sleep on completions; changing BUS_DOWN_ST alone does not wake them.
+p = Path("drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c")
+s = p.read_text()
+rx_stop_old = """    if (usb->rx_priv)
+        aicwf_rx_deinit(usb->rx_priv);"""
+rx_stop_new = """    if (bus_if->busrx_thread) {
+        complete_all(&bus_if->busrx_trgg);
+        kthread_stop(bus_if->busrx_thread);
+        bus_if->busrx_thread = NULL;
+    }
+#ifdef CONFIG_USB_MSG_IN_EP
+    if (usb->msg_in_pipe && bus_if->msg_busrx_thread) {
+        complete_all(&bus_if->msg_busrx_trgg);
+        kthread_stop(bus_if->msg_busrx_thread);
+        bus_if->msg_busrx_thread = NULL;
+    }
+#endif
+
+    if (usb->rx_priv) {
+        aicwf_rx_deinit(usb->rx_priv);
+        usb->rx_priv = NULL;
+    }"""
+if s.count(rx_stop_old) == 1 and s.count(rx_stop_new) == 0:
+    s = s.replace(rx_stop_old, rx_stop_new, 1)
+elif s.count(rx_stop_old) == 0 and s.count(rx_stop_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: RX worker teardown: unexpected source state")
+p.write_text(s)
+
 # 10. Probe must never return success after TX aggregation allocation fails.
 #     USB probe success is reserved for a fully initialized network device.
 p = Path("drivers/aic8800/aic8800_fdrv/aicwf_usb.c")
