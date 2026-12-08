@@ -69,8 +69,8 @@ diff --git a/drivers/aic8800/aic_zlp_quirk/aic_zlp_quirk.c b/drivers/aic8800/aic
  	count = atomic64_inc_return(&injection_count);
  
  	if (count == 1)
--		pr_info("enabled ZLP on the first 368b:8d81 ACL bulk OUT URB\\n");
-+		pr_info("enabled ZLP on the first a69c:8d81 ACL bulk OUT URB\\n");
+-		pr_info("enabled ZLP on the first 368b:8d81 ACL bulk OUT URB\n");
++		pr_info("enabled ZLP on the first a69c:8d81 ACL bulk OUT URB\n");
  }
  
  static int alloc_bulk_urb_ret_handler(struct kretprobe_instance *ri,
@@ -78,8 +78,8 @@ diff --git a/drivers/aic8800/aic_zlp_quirk/aic_zlp_quirk.c b/drivers/aic8800/aic
  	if (!ret) {
  		active_hook = AIC_ZLP_HOOK_BTUSB_RETURN;
  		hook_name = "btusb:alloc_bulk_urb";
--		pr_info("attached to system btusb for USB device 368b:8d81\\n");
-+		pr_info("attached to system btusb for USB device a69c:8d81\\n");
+-		pr_info("attached to system btusb for USB device 368b:8d81\n");
++		pr_info("attached to system btusb for USB device a69c:8d81\n");
  		return 0;
  	}
  
@@ -87,8 +87,8 @@ diff --git a/drivers/aic8800/aic_zlp_quirk/aic_zlp_quirk.c b/drivers/aic8800/aic
  
  	active_hook = AIC_ZLP_HOOK_USB_SUBMIT;
  	hook_name = "usb_submit_urb";
--	pr_info("attached USB submit fallback for device 368b:8d81 interface 0\\n");
-+	pr_info("attached USB submit fallback for device a69c:8d81 interface 0\\n");
+-	pr_info("attached USB submit fallback for device 368b:8d81 interface 0\n");
++	pr_info("attached USB submit fallback for device a69c:8d81 interface 0\n");
  	return 0;
  }
  
