@@ -41,7 +41,5 @@ diff --git a/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c b/drivers/aic8800/aic8800_
 +            return cmd_mgr_queue_force_defer(cmd_mgr, cmd);
 +        }
      } else {
--			spin_lock_bh(&cmd_mgr->lock);
--			if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
-+			spin_lock_bh(&cmd_mgr->lock);
-+			if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
+ 			spin_lock_bh(&cmd_mgr->lock);
+ 			if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
