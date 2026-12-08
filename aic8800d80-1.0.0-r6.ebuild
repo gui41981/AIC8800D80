@@ -997,6 +997,41 @@ s = replace_once(s, rx_old, rx_new, "firmware RX teardown ordering")
 p.write_text(s)
 
 
+
+# Avoid a second bus teardown when aicwf_bus_init() has already unwound
+# its own failure. Its fail path calls aicwf_bus_deinit() before returning.
+p = Path("drivers/aic8800/aic_load_fw/aicwf_usb.c")
+s = p.read_text()
+probe_old = """    ret = aicwf_bus_init(0, dev);
+    if (ret < 0) {
+        usb_err("aicwf_bus_init err %d\\n", ret);
+        goto out_free_bus;
+    }"""
+probe_new = """    ret = aicwf_bus_init(0, dev);
+    if (ret < 0) {
+        usb_err("aicwf_bus_init err %d\\n", ret);
+        goto out_free_rx;
+    }"""
+s = replace_once(s, probe_old, probe_new, "firmware loader bus-init unwind")
+
+cleanup_old = """out_free_bus:
+\t aicwf_bus_deinit(dev);
+\t aicwf_rx_deinit(usb_dev->rx_priv);
+    kfree(bus_if);"""
+cleanup_new = """out_free_bus:
+    aicwf_bus_deinit(dev);
+out_free_rx:
+    aicwf_rx_deinit(usb_dev->rx_priv);
+    kfree(bus_if);"""
+if s.count(cleanup_old) == 1 and s.count(cleanup_new) == 0:
+    s = s.replace(cleanup_old, cleanup_new, 1)
+elif s.count(cleanup_old) == 0 and s.count(cleanup_new) == 1:
+    pass
+else:
+    raise RuntimeError("firmware loader cleanup labels: unexpected source state")
+p.write_text(s)
+
+
 print("AIC8800D80 r6 source patches applied.")
 PY
 }
