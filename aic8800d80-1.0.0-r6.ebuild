@@ -1495,3 +1495,170 @@ p.write_text(s)
 print("AIC8800D80: platform teardown is idempotent across disconnect and module exit")
 PYR18
 
+
+    python3 - "\${S}" <<'PYR19' || die "AIC8800D80 worker shutdown ordering patch failed"
+import pathlib
+import re
+import sys
+
+root = pathlib.Path(sys.argv[1])
+
+def replace_once(text, old, new, label):
+    if text.count(old) == 1 and text.count(new) == 0:
+        return text.replace(old, new, 1)
+    if text.count(old) == 0 and text.count(new) == 1:
+        return text
+    raise SystemExit(f"{label}: unexpected source state")
+
+p = root / "drivers/aic8800/aic8800_fdrv/aicwf_txrxif.h"
+s = p.read_text()
+a = s.index("struct aicwf_rx_priv {")
+b = s.index("\n};", a)
+part = s[a:b]
+if "bool stopped;" not in part:
+    part += "\n    bool stopped;"
+s = s[:a] + part + s[b:]
+s = replace_once(
+    s,
+    "void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv);",
+    "void aicwf_rx_stop(struct aicwf_rx_priv* rx_priv);\nvoid aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv);",
+    "RX stop helper declaration"
+)
+p.write_text(s)
+
+p = root / "drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c"
+s = p.read_text()
+helper = """void aicwf_rx_stop(struct aicwf_rx_priv *rx_priv)
+{
+    if (!rx_priv || rx_priv->stopped)
+        return;
+
+    rx_priv->stopped = true;
+
+#ifdef AICWF_SDIO_SUPPORT
+    if (rx_priv->sdiodev && rx_priv->sdiodev->bus_if->busrx_thread) {
+        complete_all(&rx_priv->sdiodev->bus_if->busrx_trgg);
+        kthread_stop(rx_priv->sdiodev->bus_if->busrx_thread);
+        rx_priv->sdiodev->bus_if->busrx_thread = NULL;
+    }
+#endif
+
+#ifdef AICWF_USB_SUPPORT
+    if (rx_priv->usbdev) {
+        if (rx_priv->usbdev->bus_if->busrx_thread) {
+            complete_all(&rx_priv->usbdev->bus_if->busrx_trgg);
+            kthread_stop(rx_priv->usbdev->bus_if->busrx_thread);
+            rx_priv->usbdev->bus_if->busrx_thread = NULL;
+        }
+#ifdef CONFIG_USB_MSG_IN_EP
+        if (rx_priv->usbdev->msg_in_pipe &&
+            rx_priv->usbdev->bus_if->msg_busrx_thread) {
+            complete_all(&rx_priv->usbdev->bus_if->msg_busrx_trgg);
+            kthread_stop(rx_priv->usbdev->bus_if->msg_busrx_thread);
+            rx_priv->usbdev->bus_if->msg_busrx_thread = NULL;
+        }
+#endif
+#ifdef CONFIG_RX_TASKLET
+        if (rx_priv->usbdev->bus_if->cmd_buf)
+            tasklet_kill(&rx_priv->usbdev->recv_tasklet);
+#endif
+    }
+#endif
+}
+
+"""
+if "void aicwf_rx_stop(struct aicwf_rx_priv *rx_priv)" not in s:
+    marker = "void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)\n{"
+    if s.count(marker) != 1:
+        raise SystemExit("RX deinit insertion point not found exactly once")
+    s = s.replace(marker, helper + marker, 1)
+
+s = replace_once(
+    s,
+    """void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
+{
+#ifdef AICWF_RX_REORDER""",
+    """void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
+{
+    if (!rx_priv)
+        return;
+
+    aicwf_rx_stop(rx_priv);
+
+#ifdef AICWF_RX_REORDER""",
+    "RX deinit stop-before-free"
+)
+
+pattern = re.compile(
+    r"#ifdef AICWF_SDIO_SUPPORT\n"
+    r"    if \(rx_priv->sdiodev->bus_if->busrx_thread\) \{.*?"
+    r"#ifdef CONFIG_USB_RX_REASSEMBLE",
+    re.S
+)
+s, count = pattern.subn("#ifdef CONFIG_USB_RX_REASSEMBLE", s, count=1)
+if count != 1:
+    raise SystemExit(f"RX deinit worker block: expected one match, got {count}")
+p.write_text(s)
+
+p = root / "drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c"
+s = p.read_text()
+s = replace_once(
+    s,
+    """    usb = bus_if->bus_priv.usb;
+\taicwf_usb_cancel_all_urbs(usb);//AIDEN
+
+    if(g_rwnx_plat && g_rwnx_plat->enabled){""",
+    """    usb = bus_if->bus_priv.usb;
+    aicwf_usb_cancel_all_urbs(usb);
+
+    if (bus_if->bustx_thread) {
+        complete_all(&bus_if->bustx_trgg);
+        kthread_stop(bus_if->bustx_thread);
+        bus_if->bustx_thread = NULL;
+    }
+
+    aicwf_rx_stop(usb->rx_priv);
+
+#ifdef CONFIG_TX_TASKLET
+    if (bus_if->cmd_buf)
+        tasklet_kill(&usb->xmit_tasklet);
+#endif
+
+    if(g_rwnx_plat && g_rwnx_plat->enabled){""",
+    "USB bus worker shutdown before platform teardown"
+)
+
+s = replace_once(
+    s,
+    """    if (bus_if->bustx_thread) {
+\t\tAICWFDBG(LOGINFO, "%s stop to bustx_thread!! \\r\\n", __func__);
+
+
+\t\tcomplete_all(&bus_if->bustx_trgg);
+        kthread_stop(bus_if->bustx_thread);
+        bus_if->bustx_thread = NULL;
+    }
+
+    if (usb->rx_priv)
+        aicwf_rx_deinit(usb->rx_priv);""",
+    """    if (usb->rx_priv)
+        aicwf_rx_deinit(usb->rx_priv);""",
+    "remove late TX worker shutdown"
+)
+
+s = replace_once(
+    s,
+    """#ifdef CONFIG_TX_TASKLET//AIDEN tasklet
+\ttasklet_kill(&usb->xmit_tasklet);
+#endif
+
+\tAICWFDBG(LOGINFO, "%s Exit \\n", __func__);""",
+    """    AICWFDBG(LOGINFO, "%s Exit \\n", __func__);""",
+    "remove late TX tasklet shutdown"
+)
+p.write_text(s)
+
+print("AIC8800D80: USB TX/RX workers and tasklets stop before platform teardown")
+PYR19
+
+}
