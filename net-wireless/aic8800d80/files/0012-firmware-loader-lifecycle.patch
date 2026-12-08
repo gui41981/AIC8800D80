@@ -1,0 +1,105 @@
+diff --git a/drivers/aic8800/aic_load_fw/aic_txrxif.c b/drivers/aic8800/aic_load_fw/aic_txrxif.c
+--- a/drivers/aic8800/aic_load_fw/aic_txrxif.c
++++ b/drivers/aic8800/aic_load_fw/aic_txrxif.c
+@@ -64,13 +64,15 @@
+ #endif
+ 
+     if (IS_ERR(bus_if->bustx_thread)) {
+-        bus_if->bustx_thread  = NULL;
++        ret = PTR_ERR(bus_if->bustx_thread);
++        bus_if->bustx_thread = NULL;
+         txrx_err("aicwf_bustx_thread run fail\n");
+         goto fail;
+     }
+ 
+     if (IS_ERR(bus_if->busrx_thread)) {
+-        bus_if->busrx_thread  = NULL;
++        ret = PTR_ERR(bus_if->busrx_thread);
++        bus_if->busrx_thread = NULL;
+         txrx_err("aicwf_bustx_thread run fail\n");
+         goto fail;
+     }
+@@ -93,9 +95,15 @@
+     }
+     printk("%s", __func__);
+ 
+-	mdelay(500);
+     bus_if = dev_get_drvdata(dev);
++    if (bus_if->busrx_thread) {
++        complete_all(&bus_if->busrx_trgg);
++        send_sig(SIGTERM, bus_if->busrx_thread, 1);
++        kthread_stop(bus_if->busrx_thread);
++        bus_if->busrx_thread = NULL;
++    }
+     aicwf_bus_stop(bus_if);
++    mdelay(500);
+ 
+     usbdev = bus_if->bus_priv.usb;
+     usbdev->app_cmp = false;
+@@ -311,21 +319,23 @@
+ 
+ void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
+ {
++    if (!rx_priv)
++        return;
++
++    if (rx_priv->usbdev->bus_if->busrx_thread) {
++        complete_all(&rx_priv->usbdev->bus_if->busrx_trgg);
++        send_sig(SIGTERM, rx_priv->usbdev->bus_if->busrx_thread, 1);
++        kthread_stop(rx_priv->usbdev->bus_if->busrx_thread);
++        rx_priv->usbdev->bus_if->busrx_thread = NULL;
++    }
++
+     //struct reord_ctrl_info *reord_info, *tmp;
+     aicwf_frame_queue_flush(&rx_priv->rxq);
+     aicwf_recvframe_queue_deinit(&rx_priv->rxframes_freequeue);
+     if (rx_priv->recv_frames)
+         vfree(rx_priv->recv_frames);
+ 
+-    if (rx_priv->usbdev->bus_if->busrx_thread) {
+-        complete_all(&rx_priv->usbdev->bus_if->busrx_trgg);
+-        send_sig(SIGTERM, rx_priv->usbdev->bus_if->busrx_thread, 1);
+-        kthread_stop(rx_priv->usbdev->bus_if->busrx_thread);
+-        rx_priv->usbdev->bus_if->busrx_thread = NULL;
+-    }
+-
+     kfree(rx_priv);
+-    rx_priv = NULL;
+ }
+ 
+ bool aicwf_rxframe_enqueue(struct device *dev, struct frame_queue *q, struct sk_buff *pkt)
+diff --git a/drivers/aic8800/aic_load_fw/aicwf_usb.c b/drivers/aic8800/aic_load_fw/aicwf_usb.c
+--- a/drivers/aic8800/aic_load_fw/aicwf_usb.c
++++ b/drivers/aic8800/aic_load_fw/aicwf_usb.c
+@@ -1747,7 +1747,7 @@
+     ret = aicwf_bus_init(0, dev);
+     if (ret < 0) {
+         usb_err("aicwf_bus_init err %d\n", ret);
+-        goto out_free_bus;
++        goto out_free_rx;
+     }
+ 
+     ret = aicwf_bus_start(bus_if);
+@@ -1793,8 +1793,9 @@
+     return 0;
+ 
+ out_free_bus:
+-	aicwf_bus_deinit(dev);
+-	aicwf_rx_deinit(usb_dev->rx_priv);
++    aicwf_bus_deinit(dev);
++out_free_rx:
++    aicwf_rx_deinit(usb_dev->rx_priv);
+     kfree(bus_if);
+ out_free_usb:
+     aicwf_usb_deinit(usb_dev);
+@@ -1853,8 +1854,8 @@
+ static struct usb_device_id aicwf_usb_id_table[] = {
+     {USB_DEVICE(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC)},
+     {USB_DEVICE(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8801)},
+-    {USB_DEVICE(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8800D80)},
+-    {USB_DEVICE(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8800D81)},
++    {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8800D80, 0xff, 0xff, 0xff)},
++    {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8800D81, 0xff, 0xff, 0xff)},
+     {USB_DEVICE(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8800D40)},
+     {USB_DEVICE(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8800D41)},
+     {USB_DEVICE(USB_VENDOR_ID_AIC_V2, USB_DEVICE_ID_AIC_8800D80X2)},
