@@ -44,8 +44,9 @@ jobs:
           ebuilds = {row[1] for row in rows if row[0] == "EBUILD"}
           misc = {row[1] for row in rows if row[0] == "MISC"}
 
-          if aux != {p.name for p in (root / "files").glob("*.patch")}:
-              raise SystemExit("Manifest AUX entries do not match patch files")
+          expected_aux = {p.name for p in (root / "files").glob("*.patch")} | {"aic8800d80-1.0.0.tar.gz"}
+          if aux != expected_aux:
+              raise SystemExit("Manifest AUX entries do not match files/ inventory")
           if ebuilds != {p.name for p in root.glob("*.ebuild")}:
               raise SystemExit("Manifest EBUILD entries do not match ebuilds")
           if misc != {"metadata.xml"}:
