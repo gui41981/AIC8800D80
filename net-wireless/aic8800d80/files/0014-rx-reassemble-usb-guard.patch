@@ -1,0 +1,6 @@
+diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+--- a/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
++++ b/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+@@ -1114,1 +1114,2 @@
++#ifdef AICWF_USB_SUPPORT
+ #ifdef CONFIG_USB_RX_REASSEMBLE
