@@ -1002,6 +1002,12 @@ p.write_text(s)
 # its own failure. Its fail path calls aicwf_bus_deinit() before returning.
 p = Path("drivers/aic8800/aic_load_fw/aicwf_usb.c")
 s = p.read_text()
+ids_old = """    {USB_DEVICE(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8800D80)},
+    {USB_DEVICE(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8800D81)},"""
+ids_new = """    {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8800D80, 0xff, 0xff, 0xff)},
+    {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_DEVICE_ID_AIC_8800D81, 0xff, 0xff, 0xff)},"""
+s = replace_once(s, ids_old, ids_new, "firmware loader WLAN-only interface matching")
+
 probe_old = """    ret = aicwf_bus_init(0, dev);
     if (ret < 0) {
         usb_err("aicwf_bus_init err %d\\n", ret);
