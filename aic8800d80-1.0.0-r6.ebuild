@@ -808,6 +808,40 @@ else:
     raise RuntimeError(f"{p}: early tasklet initialization: unexpected source state")
 p.write_text(s)
 
+# 10. Probe must never return success after TX aggregation allocation fails.
+#     USB probe success is reserved for a fully initialized network device.
+p = Path("drivers/aic8800/aic8800_fdrv/aicwf_usb.c")
+s = p.read_text()
+tx_old = """    if(!tx_priv) {
+        usb_err("tx init fail\\n");
+        goto out_free_bus;
+    }"""
+tx_new = """    if (!tx_priv) {
+        usb_err("tx init fail\\n");
+        ret = -ENOMEM;
+        goto out_free_bus;
+    }"""
+if s.count(tx_old) == 1 and s.count(tx_new) == 0:
+    s = s.replace(tx_old, tx_new, 1)
+elif s.count(tx_old) == 0 and s.count(tx_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: TX allocation failure return: unexpected source state")
+
+usb_oom_old = """        usb_err("usb_alloc_urb (msg out) failed\\n");
+        ret = ENOMEM;
+        goto error;"""
+usb_oom_new = """        usb_err("usb_alloc_urb (msg out) failed\\n");
+        ret = -ENOMEM;
+        goto error;"""
+if s.count(usb_oom_old) == 1 and s.count(usb_oom_new) == 0:
+    s = s.replace(usb_oom_old, usb_oom_new, 1)
+elif s.count(usb_oom_old) == 0 and s.count(usb_oom_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: USB URB allocation errno: unexpected source state")
+p.write_text(s)
+
 print("AIC8800D80 r6 source patches applied.")
 PY
 }
