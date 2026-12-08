@@ -1361,3 +1361,78 @@ print("AIC8800D80: timed-out commands are unlinked and queue accounting is resto
 PYR16
 }
 
+    python3 - "${S}" <<'PYR17' || die "AIC8800D80 command drain synchronization patch failed"
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+p = root / "drivers/aic8800/aic8800_fdrv/rwnx_cmds.c"
+s = p.read_text()
+
+def replace_once(text, old, new, label):
+    if text.count(old) == 1 and text.count(new) == 0:
+        return text.replace(old, new, 1)
+    if text.count(old) == 0 and text.count(new) == 1:
+        return text
+    raise SystemExit(f"{label}: unexpected source state")
+
+# Drain wakes synchronous waiters while unlinking their commands. Use
+# list_del_init and update queue_sz so the awakened owner cannot unlink the
+# same node twice or underflow the queue counter.
+a = s.index("static void cmd_mgr_drain(")
+b = s.index("void rwnx_cmd_mgr_init(", a)
+part = s[a:b]
+part = replace_once(
+    part,
+    """        list_del(&cur->list);
+        //cmd_mgr->queue_sz--;""",
+    """        list_del_init(&cur->list);
+        if (cmd_mgr->queue_sz > 0)
+            cmd_mgr->queue_sz--;""",
+    "drain list and queue accounting"
+)
+s = s[:a] + part + s[b:]
+
+# A command may already have been unlinked by cmd_mgr_drain() when its
+# completion wakes the sender/worker. Only unlink and decrement if still queued.
+a = s.index("static int cmd_mgr_queue(")
+b = s.index("static int cmd_mgr_llind(", a)
+part = s[a:b]
+part = replace_once(
+    part,
+    """\t\t\tlist_del(&cmd->list);
+\t\t\tcmd_mgr->queue_sz--;
+\t\t\tif(cmd_mgr->queue_sz == 0){""",
+    """            if (!list_empty(&cmd->list)) {
+                list_del_init(&cmd->list);
+                if (cmd_mgr->queue_sz > 0)
+                    cmd_mgr->queue_sz--;
+            }
+\t\t\tif(cmd_mgr->queue_sz == 0){""",
+    "direct completion after drain"
+)
+s = s[:a] + part + s[b:]
+
+a = s.index("void cmd_mgr_task_process(")
+b = s.index("static int cmd_mgr_run_callback(", a)
+part = s[a:b]
+part = replace_once(
+    part,
+    """\t\t\t\tlist_del(&next->list);
+\t\t\t\tcmd_mgr->queue_sz--;
+\t\t\t\tif(cmd_mgr->queue_sz == 0){""",
+    """                if (!list_empty(&next->list)) {
+                    list_del_init(&next->list);
+                    if (cmd_mgr->queue_sz > 0)
+                        cmd_mgr->queue_sz--;
+                }
+\t\t\t\tif(cmd_mgr->queue_sz == 0){""",
+    "deferred completion after drain"
+)
+s = s[:a] + part + s[b:]
+p.write_text(s)
+
+print("AIC8800D80: command drain and completion share safe list ownership")
+PYR17
+}
+
