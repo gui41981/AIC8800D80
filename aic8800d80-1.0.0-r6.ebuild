@@ -638,7 +638,7 @@ p.write_text(s)
 
 # 8. Bus initialization: validate kthread_run() results before dereferencing
 #    task_struct, and initialize work/tasklets before any failure can unwind.
-p = Path("drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c")
+p = Path("drivers/aic8800/aic8800_fdrv/aicwf_usb.c")
 s = p.read_text()
 
 work_old = """    INIT_WORK(&usb_dev->rx_urb_work, aicwf_usb_rx_urb_work);
@@ -679,6 +679,9 @@ elif s.count(usb_init_anchor) == 0 and s.count(usb_init_replacement) == 1:
 else:
     raise RuntimeError(f"{p}: early work initialization: unexpected source state")
 p.write_text(s)
+
+p = Path("drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c")
+s = p.read_text()
 
 bus_old = """    if(!bus_if->cmd_buf) {
         ret = -ENOMEM;
