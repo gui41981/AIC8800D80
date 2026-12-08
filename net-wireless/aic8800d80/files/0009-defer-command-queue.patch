@@ -1,0 +1,45 @@
+diff --git a/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c b/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+--- a/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
++++ b/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+@@ -137,27 +137,20 @@
+ #ifdef CREATE_TRACE_POINTS
+     trace_msg_send(cmd->id);
+ #endif
+-    if(cmd->e2a_msg != NULL) {
+-        do {
+-			spin_lock_bh(&cmd_mgr->lock);
+-			if(cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
+-				AICWFDBG(LOGERROR, "cmd queue crashed\n");
+-				cmd->result = -EPIPE;
+-				spin_unlock_bh(&cmd_mgr->lock);
+-				return -EPIPE;
+-			}
+-            empty = list_empty(&cmd_mgr->cmds);
+-            if(!empty) {
+-                spin_unlock_bh(&cmd_mgr->lock);
+-                if(in_softirq()) {
+-                    printk("in_softirq:check cmdqueue empty\n");
+-                    mdelay(10);
+-                } else {
+-                    printk("check cmdqueue empty\n");
+-                    msleep(50);
+-                }
+-            }
+-        } while(!empty);//wait for cmd queue empty
++    if (cmd->e2a_msg != NULL) {
++        spin_lock_bh(&cmd_mgr->lock);
++        if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
++            AICWFDBG(LOGERROR, "cmd queue crashed\n");
++            cmd->result = -EPIPE;
++            spin_unlock_bh(&cmd_mgr->lock);
++            return -EPIPE;
++        }
++
++        empty = list_empty(&cmd_mgr->cmds);
++        if (!empty) {
++            spin_unlock_bh(&cmd_mgr->lock);
++            return cmd_mgr_queue_force_defer(cmd_mgr, cmd);
++        }
+     } else {
+ 			spin_lock_bh(&cmd_mgr->lock);
+ 			if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
