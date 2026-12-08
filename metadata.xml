@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+  <longdescription>
+    AIC8800D80 USB WLAN driver, firmware loader and Bluetooth ACL bulk TX
+    zero-length-packet quirk.
+  </longdescription>
+</pkgmetadata>
