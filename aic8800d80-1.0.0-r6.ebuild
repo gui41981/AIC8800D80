@@ -1219,3 +1219,145 @@ print("AIC8800D80: command payload ownership is explicit on send failures")
 PYR15
 }
 
+    python3 - "${S}" <<'PYR16' || die "AIC8800D80 command timeout queue cleanup patch failed"
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+
+def replace_once(text, old, new, label):
+    if text.count(old) == 1 and text.count(new) == 0:
+        return text.replace(old, new, 1)
+    if text.count(old) == 0 and text.count(new) == 1:
+        return text
+    raise SystemExit(f"{label}: unexpected source state")
+
+p = root / "drivers/aic8800/aic8800_fdrv/rwnx_cmds.c"
+s = p.read_text()
+
+# Direct-send commands: distinguish timeout (0) from signal interruption
+# (<0), mark the manager crashed, unlink the command before its owner frees it,
+# and keep queue_sz / wake-lock accounting consistent.
+a = s.index("static int cmd_mgr_queue(")
+b = s.index("static int cmd_mgr_llind(", a)
+part = s[a:b]
+part = replace_once(
+    part,
+    """\tint ret = 0;""",
+    """\tint ret = 0;
+    long wait_ret;""",
+    "direct command wait result declaration"
+)
+part = replace_once(
+    part,
+    """        if (!wait_for_completion_killable_timeout(&cmd->complete, tout)) {
+            printk(KERN_CRIT"%s cmd timed-out cmd_mgr->queue_sz:%d\\n", __func__,cmd_mgr->queue_sz);
+        #ifdef AICWF_SDIO_SUPPORT
+            ret = aicwf_sdio_writeb(sdiodev, SDIOWIFI_WAKEUP_REG, 2);
+            if (ret < 0) {
+                sdio_err("reg:%d write failed!\\n", SDIOWIFI_WAKEUP_REG);
+            }
+        #endif
+
+            cmd_dump(cmd);
+            spin_lock_bh(&cmd_mgr->lock);
+            
+            cmd_mgr->state = RWNX_CMD_MGR_STATE_CRASHED;
+            if (!(cmd->flags & RWNX_CMD_FLAG_DONE)) {
+                cmd->result = -ETIMEDOUT;
+                cmd_complete(cmd_mgr, cmd);
+            }
+\t\t\tret = -ETIMEDOUT;
+            spin_unlock_bh(&cmd_mgr->lock);
+        }
+\t\telse{""",
+    """        wait_ret = wait_for_completion_killable_timeout(&cmd->complete, tout);
+        if (wait_ret <= 0) {
+            ret = wait_ret == 0 ? -ETIMEDOUT : -EINTR;
+            if (wait_ret == 0)
+                printk(KERN_CRIT"%s cmd timed-out cmd_mgr->queue_sz:%d\\n", __func__,cmd_mgr->queue_sz);
+        #ifdef AICWF_SDIO_SUPPORT
+            if (wait_ret == 0) {
+                int wake_ret = aicwf_sdio_writeb(sdiodev, SDIOWIFI_WAKEUP_REG, 2);
+                if (wake_ret < 0)
+                    sdio_err("reg:%d write failed!\\n", SDIOWIFI_WAKEUP_REG);
+            }
+        #endif
+            cmd_dump(cmd);
+            spin_lock_bh(&cmd_mgr->lock);
+            cmd_mgr->state = RWNX_CMD_MGR_STATE_CRASHED;
+            if (!(cmd->flags & RWNX_CMD_FLAG_DONE)) {
+                cmd->result = ret;
+                cmd_complete(cmd_mgr, cmd);
+            }
+            if (!list_empty(&cmd->list)) {
+                list_del_init(&cmd->list);
+                if (cmd_mgr->queue_sz > 0)
+                    cmd_mgr->queue_sz--;
+            }
+            if (cmd_mgr->queue_sz == 0)
+                rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);
+            spin_unlock_bh(&cmd_mgr->lock);
+        }
+\t\telse{""",
+    "direct command timeout unlink"
+)
+s = s[:a] + part + s[b:]
+
+# Deferred commands: same timeout/interruption handling, but the worker owns
+# the command object and must release it after unlinking it from the queue.
+a = s.index("void cmd_mgr_task_process(")
+b = s.index("static int cmd_mgr_run_callback(", a)
+part = s[a:b]
+part = replace_once(
+    part,
+    """    unsigned long tout;""",
+    """    unsigned long tout;
+    long wait_ret;""",
+    "deferred command wait result declaration"
+)
+part = replace_once(
+    part,
+    """            if (!wait_for_completion_killable_timeout(&next->complete, tout)) {
+                printk(KERN_CRIT"%s cmd timed-out cmd_mgr->queue_sz:%d\\n", __func__, cmd_mgr->queue_sz);
+                cmd_dump(next);
+                spin_lock_bh(&cmd_mgr->lock);
+                //AIDEN  workaround  
+                cmd_mgr->state = RWNX_CMD_MGR_STATE_CRASHED;
+                if (!(next->flags & RWNX_CMD_FLAG_DONE)) {
+                    next->result = -ETIMEDOUT;
+                    cmd_complete(cmd_mgr, next);
+                }
+                spin_unlock_bh(&cmd_mgr->lock);
+            } else {""",
+    """            wait_ret = wait_for_completion_killable_timeout(&next->complete, tout);
+            if (wait_ret <= 0) {
+                if (wait_ret == 0)
+                    printk(KERN_CRIT"%s cmd timed-out cmd_mgr->queue_sz:%d\\n", __func__, cmd_mgr->queue_sz);
+                cmd_dump(next);
+                spin_lock_bh(&cmd_mgr->lock);
+                cmd_mgr->state = RWNX_CMD_MGR_STATE_CRASHED;
+                if (!(next->flags & RWNX_CMD_FLAG_DONE)) {
+                    next->result = wait_ret == 0 ? -ETIMEDOUT : -EINTR;
+                    cmd_complete(cmd_mgr, next);
+                }
+                if (!list_empty(&next->list)) {
+                    list_del_init(&next->list);
+                    if (cmd_mgr->queue_sz > 0)
+                        cmd_mgr->queue_sz--;
+                }
+                if (cmd_mgr->queue_sz == 0)
+                    rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);
+                spin_unlock_bh(&cmd_mgr->lock);
+                rwnx_cmd_free(next);
+                break;
+            } else {""",
+    "deferred command timeout unlink"
+)
+s = s[:a] + part + s[b:]
+p.write_text(s)
+
+print("AIC8800D80: timed-out commands are unlinked and queue accounting is restored")
+PYR16
+}
+
