@@ -1015,8 +1015,8 @@ probe_new = """    ret = aicwf_bus_init(0, dev);
 s = replace_once(s, probe_old, probe_new, "firmware loader bus-init unwind")
 
 cleanup_old = """out_free_bus:
-\t aicwf_bus_deinit(dev);
-\t aicwf_rx_deinit(usb_dev->rx_priv);
+\taicwf_bus_deinit(dev);
+\taicwf_rx_deinit(usb_dev->rx_priv);
     kfree(bus_if);"""
 cleanup_new = """out_free_bus:
     aicwf_bus_deinit(dev);
