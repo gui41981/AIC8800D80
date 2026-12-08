@@ -1135,5 +1135,73 @@ p.write_text(s)
 
 print("AIC8800D80: scan error paths clear scanning and preserve errors")
 PYR14
+
+    python3 - "${S}" <<'PYR15' || die "AIC8800D80 command-message ownership patch failed"
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+
+def replace_once(text, old, new, label):
+    if text.count(old) == 1 and text.count(new) == 0:
+        return text.replace(old, new, 1)
+    if text.count(old) == 0 and text.count(new) == 1:
+        return text
+    raise SystemExit(f"{label}: unexpected source state")
+
+# cmd_mgr_queue() frees the request payload before waiting for firmware
+# confirmation. Mark it as consumed so the caller can distinguish timeout
+# from an enqueue failure and avoid a second free.
+p = root / "drivers/aic8800/aic8800_fdrv/rwnx_cmds.c"
+s = p.read_text()
+a = s.index("static int cmd_mgr_queue(")
+b = s.index("static int cmd_mgr_llind(", a)
+part = s[a:b]
+part = replace_once(
+    part,
+    """        kfree(cmd->a2e_msg);""",
+    """        kfree(cmd->a2e_msg);
+        cmd->a2e_msg = NULL;""",
+    "command payload ownership marker"
+)
+s = s[:a] + part + s[b:]
+p.write_text(s)
+
+# If queueing fails before ownership transfers, rwnx_send_msg() releases
+# the still-owned payload. If it timed out after submission, the marker above
+# prevents freeing a payload already released by cmd_mgr_queue().
+p = root / "drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c"
+s = p.read_text()
+a = s.index("int rwnx_send_msg(")
+b = s.index("static int rwnx_send_msg1(", a)
+part = s[a:b]
+part = replace_once(
+    part,
+    """    if(!reqcfm || ret)
+        rwnx_cmd_free(cmd);//kfree(cmd);""",
+    """    if (!reqcfm || ret) {
+        if (ret && cmd->a2e_msg) {
+            rwnx_msg_free(rwnx_hw, cmd->a2e_msg);
+            cmd->a2e_msg = NULL;
+        }
+        rwnx_cmd_free(cmd);//kfree(cmd);
+    }""",
+    "send-message queue-error payload cleanup"
+)
+part = replace_once(
+    part,
+    """        if ((err = rwnx_send_msg(rwnx_hw, ie_req, 1, SCANU_VENDOR_IE_CFM, NULL)))
+            goto error;""",
+    """        err = rwnx_send_msg(rwnx_hw, ie_req, 1, SCANU_VENDOR_IE_CFM, NULL);
+        ie_req = NULL; /* rwnx_send_msg() consumes the message on every path */
+        if (err)
+            goto error;""",
+    "scan vendor-IE message ownership"
+)
+s = s[:a] + part + s[b:]
+p.write_text(s)
+
+print("AIC8800D80: command payload ownership is explicit on send failures")
+PYR15
 }
 
