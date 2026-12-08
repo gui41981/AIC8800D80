@@ -277,6 +277,43 @@ s = replace_once(
     """            return;""",
     "message RX refill failure handling"
 )
+# Message RX: propagate usb_submit_urb() failures. The original code
+# returned success after freeing/requeueing the buffer, so the refill loop
+# immediately retried the same buffer.
+msg_submit_old = """        aicwf_usb_msg_rx_buf_put(usb_dev, usb_buf);
+    }
+    return 0;
+}"""
+msg_submit_new = """        aicwf_usb_msg_rx_buf_put(usb_dev, usb_buf);
+        return ret;
+    }
+    return 0;
+}"""
+if s.count(msg_submit_old) == 1 and s.count(msg_submit_new) == 0:
+    s = s.replace(msg_submit_old, msg_submit_new, 1)
+elif s.count(msg_submit_old) == 0 and s.count(msg_submit_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: message RX submit error propagation: unexpected source state")
+
+# Stop message RX refill on the first submit failure. Retrying in this loop
+# can immediately recycle the same buffer forever.
+msg_refill_old = """        if (aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)) {
+            AICWFDBG(LOGERROR, "usb msg rx refill fail\\n");
+            if (usb_dev->state != USB_UP_ST)
+                return;
+        }"""
+msg_refill_new = """        if (aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)) {
+            AICWFDBG(LOGERROR, "usb msg rx refill fail\\n");
+            return;
+        }"""
+if s.count(msg_refill_old) == 1 and s.count(msg_refill_new) == 0:
+    s = s.replace(msg_refill_old, msg_refill_new, 1)
+elif s.count(msg_refill_old) == 0 and s.count(msg_refill_new) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: message RX refill stop: unexpected source state")
+
 p.write_text(s)
 
 # 2. Command queue: defer behind existing commands using the driver's
