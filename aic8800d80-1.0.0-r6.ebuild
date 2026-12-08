@@ -771,6 +771,43 @@ elif s.count(late_checks) != 0:
 
 p.write_text(s)
 
+# 9. Bus deinit always kills configured tasklets, including when cmd_buf
+#    allocation fails. Move tasklet_init() ahead of that first failure point.
+p = Path("drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c")
+s = p.read_text()
+tasklet_block = """#ifdef CONFIG_RX_TASKLET
+    tasklet_init(&bus_if->bus_priv.usb->recv_tasklet,
+        (void (*)(unsigned long))aicwf_tasklet_rxframes,
+        (unsigned long)bus_if->bus_priv.usb->rx_priv);
+#endif
+#ifdef CONFIG_TX_TASKLET
+    tasklet_init(&bus_if->bus_priv.usb->xmit_tasklet,
+        (void (*)(unsigned long))aicwf_tasklet_tx_process,
+        (unsigned long)bus_if->bus_priv.usb);
+#endif"""
+after_alloc = """    memset(bus_if->cmd_buf, '\\0', CMD_BUF_MAX);
+
+""" + tasklet_block
+before_alloc = """    memset(bus_if->cmd_buf, '\\0', CMD_BUF_MAX);"""
+if s.count(after_alloc) == 1 and s.count(before_alloc) >= 1:
+    s = s.replace(after_alloc, before_alloc, 1)
+elif s.count(after_alloc) == 0:
+    pass
+else:
+    raise RuntimeError(f"{p}: tasklet block location: unexpected source state")
+bus_anchor = """    bus_if = dev_get_drvdata(dev);
+    #if defined CONFIG_USB_SUPPORT"""
+bus_replacement = """    bus_if = dev_get_drvdata(dev);
+""" + tasklet_block + """
+    #if defined CONFIG_USB_SUPPORT"""
+if s.count(bus_anchor) == 1 and s.count(bus_replacement) == 0:
+    s = s.replace(bus_anchor, bus_replacement, 1)
+elif s.count(bus_anchor) == 0 and s.count(bus_replacement) == 1:
+    pass
+else:
+    raise RuntimeError(f"{p}: early tasklet initialization: unexpected source state")
+p.write_text(s)
+
 print("AIC8800D80 r6 source patches applied.")
 PY
 }
