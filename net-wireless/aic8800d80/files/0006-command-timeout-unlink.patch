@@ -71,7 +71,7 @@ diff --git a/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c b/drivers/aic8800/aic8800_
 +                    printk(KERN_CRIT"%s cmd timed-out cmd_mgr->queue_sz:%d\n", __func__, cmd_mgr->queue_sz);
                  cmd_dump(next);
                  spin_lock_bh(&cmd_mgr->lock);
--                //AIDEN  workaround
+-                //AIDEN  workaround  
                  cmd_mgr->state = RWNX_CMD_MGR_STATE_CRASHED;
                  if (!(next->flags & RWNX_CMD_FLAG_DONE)) {
 -                    next->result = -ETIMEDOUT;
