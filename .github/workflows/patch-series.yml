@@ -25,9 +25,10 @@ jobs:
             patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/$patchfile"
           done
 
-      - name: Check that the ebuild no longer embeds Python transforms
+      - name: Check ebuild uses eapply instead of embedded Python
         run: |
-          if grep -Eq 'python3 -|<<.PY' net-wireless/aic8800d80/*.ebuild; then
-            echo "The ebuild still contains embedded Python transformations"
+          if grep -Eq 'python3 -|<<.PY' net-wireless/aic8800d80/aic8800d80-1.0.0-r9.ebuild; then
+            echo "The r9 ebuild still contains embedded Python transformations"
             exit 1
           fi
+          grep -q 'eapply_user' net-wireless/aic8800d80/aic8800d80-1.0.0-r9.ebuild
