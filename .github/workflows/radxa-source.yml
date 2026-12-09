@@ -20,8 +20,9 @@ jobs:
           git -C source fetch --depth 1 origin 09e8436256e4797706a4b87d30f54ec0ace2a8dd
           git -C source checkout --detach FETCH_HEAD
 
-      - name: Apply selected upstream patches
+      - name: Normalize vendor CRLF source and apply selected upstream patches
         run: |
+          sed -i 's/\r$//' source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
           for patch in \
             fix-usb-firmware-path.patch \
             fix-usb-build.patch \

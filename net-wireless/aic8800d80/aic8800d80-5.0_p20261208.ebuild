@@ -20,6 +20,8 @@ KEYWORDS="amd64"
 CONFIG_CHECK="USB CFG80211 BT"
 
 src_prepare() {
+    # Radxa ships this loader source with CRLF; normalize it before the upstream path patch.
+    sed -i 's/\r$//' "${S}/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c"
     local patch
     local -a patches=(
         fix-usb-firmware-path.patch

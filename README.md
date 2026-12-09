@@ -25,7 +25,7 @@ The D80 U02 firmware files are installed under:
 The ebuild applies the corresponding patches already present in the pinned
 Radxa source tree, in Debian series order for the USB driver:
 
-- USB firmware path
+- USB firmware path (the loader source's CRLF line endings are normalized before applying this patch)
 - USB build warning fixes
 - BlueZ default for `aic_btusb`
 - removal of nested `nproc` parallelism from the USB build
