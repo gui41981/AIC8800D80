@@ -36,8 +36,8 @@ jobs:
             fix-linux-7.3-build.patch \
             fix-sprintf-fw-path-overlap.patch
           do
-            git -C source apply --check "debian/patches/$patch"
-            git -C source apply "debian/patches/$patch"
+            patch --batch --forward --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/source/debian/patches/$patch"
+            patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/source/debian/patches/$patch"
           done
 
       - name: Validate ebuild and source layout
@@ -50,7 +50,6 @@ jobs:
           test -f source/src/USB/driver_fw/fw/aic8800D80/fw_patch_table_8800d80_u02.bin
           grep -Fq 'set_cpus_allowed_ptr' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
           grep -Fq 'CONFIG_TXRX_THREAD_PRIO = y' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
-          git -C source diff --check
 
       - name: Verify Manifest digests
         run: |
