@@ -22,16 +22,6 @@ diff --git a/drivers/aic8800/aic8800_fdrv/Makefile b/drivers/aic8800/aic8800_fdr
  ifdef CONFIG_ARCH_SUN60IW2P1
  CONFIG_USB_ALIGN_DATA = n
  else
-diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
---- a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
-+++ b/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
-@@ -2642,6 +2642,6 @@
- #else
-     {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8801, 0xff, 0xff, 0xff)},
-     {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8800D81, 0xff, 0xff, 0xff)},
-     {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8800D41, 0xff, 0xff, 0xff)},
-     {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8800DC, 0xff, 0xff, 0xff)},
-     {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8800DE, 0xff, 0xff, 0xff)},
 diff --git a/drivers/aic8800/aic_load_fw/aicwf_rx_prealloc.c b/drivers/aic8800/aic_load_fw/aicwf_rx_prealloc.c
 --- a/drivers/aic8800/aic_load_fw/aicwf_rx_prealloc.c
 +++ b/drivers/aic8800/aic_load_fw/aicwf_rx_prealloc.c
