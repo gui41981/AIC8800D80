@@ -30,6 +30,7 @@ src_prepare() {
         fix-build-on-low-memory-devices.patch
         fix-linux-6.1-build.patch
         fix-linux-6.12-build.patch
+        fix-linux-6.14-build.patch
         fix-linux-6.17-build.patch
         fix-linux-6.19-build.patch
         fix-linux-7.1-build.patch
@@ -38,8 +39,22 @@ src_prepare() {
         fix-sprintf-fw-path-overlap.patch
     )
 
+    local filtered
     for patch in "${patches[@]}"; do
-        eapply "${S}/debian/patches/${patch}"
+        filtered="${T}/${patch}.usb"
+        awk '
+            /^diff --git / {
+                path = $3
+                sub(/^a\//, "", path)
+                keep = (path ~ /(^|\/)src\/USB\//)
+            }
+            /^Index: / {
+                path = substr($0, 8)
+                keep = (path ~ /(^|\/)src\/USB\//)
+            }
+            keep { print }
+        ' "${S}/debian/patches/${patch}" > "${filtered}"
+        [[ ! -s ${filtered} ]] || eapply "${filtered}"
     done
 
     eapply_user

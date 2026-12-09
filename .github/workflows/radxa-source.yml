@@ -20,7 +20,7 @@ jobs:
           git -C source fetch --depth 1 origin 09e8436256e4797706a4b87d30f54ec0ace2a8dd
           git -C source checkout --detach FETCH_HEAD
 
-      - name: Normalize vendor CRLF source and apply selected upstream patches
+      - name: Normalize vendor CRLF source and apply selected upstream USB hunks
         run: |
           sed -i 's/\r$//' source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
           for patch in \
@@ -30,6 +30,7 @@ jobs:
             fix-build-on-low-memory-devices.patch \
             fix-linux-6.1-build.patch \
             fix-linux-6.12-build.patch \
+            fix-linux-6.14-build.patch \
             fix-linux-6.17-build.patch \
             fix-linux-6.19-build.patch \
             fix-linux-7.1-build.patch \
@@ -37,16 +38,31 @@ jobs:
             fix-linux-7.3-build.patch \
             fix-sprintf-fw-path-overlap.patch
           do
-            patch --batch --forward --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/source/debian/patches/$patch"
-            patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/source/debian/patches/$patch"
+            filtered="/tmp/${patch}.usb"
+            awk '
+              /^diff --git / {
+                path = $3
+                sub(/^a\//, "", path)
+                keep = (path ~ /(^|\/)src\/USB\//)
+              }
+              /^Index: / {
+                path = substr($0, 8)
+                keep = (path ~ /(^|\/)src\/USB\//)
+              }
+              keep { print }
+            ' "source/debian/patches/$patch" > "$filtered"
+            if [ -s "$filtered" ]; then
+              patch --batch --forward --dry-run -p1 -d source -i "$filtered"
+              patch --batch --forward -p1 -d source -i "$filtered"
+            fi
           done
 
       - name: Validate ebuild and source layout
         run: |
-          bash -n net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
-          grep -Fq '09e8436256e4797706a4b87d30f54ec0ace2a8dd' net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
-          grep -Fq 'CONFIG_PREALLOC_RX_SKB=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
-          grep -Fq 'CONFIG_PREALLOC_TXQ=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
+          bash -n net-wireless/aic8800d80/aic8800d80-${version}.ebuild
+          grep -Fq '09e8436256e4797706a4b87d30f54ec0ace2a8dd' net-wireless/aic8800d80/aic8800d80-${version}.ebuild
+          grep -Fq 'CONFIG_PREALLOC_RX_SKB=y' net-wireless/aic8800d80/aic8800d80-${version}.ebuild
+          grep -Fq 'CONFIG_PREALLOC_TXQ=y' net-wireless/aic8800d80/aic8800d80-${version}.ebuild
           test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
           test -f source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
           test -f source/src/USB/driver_fw/drivers/aic_btusb/Makefile
