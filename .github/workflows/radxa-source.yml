@@ -59,15 +59,21 @@ jobs:
 
       - name: Validate ebuild and source layout
         run: |
-          bash -n net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
-          grep -Fq '09e8436256e4797706a4b87d30f54ec0ace2a8dd' net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
-          grep -Fq 'CONFIG_PREALLOC_RX_SKB=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
-          grep -Fq 'CONFIG_PREALLOC_TXQ=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
+          bash -n net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r1.ebuild
+          grep -Fq '09e8436256e4797706a4b87d30f54ec0ace2a8dd' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r1.ebuild
+          grep -Fq 'CONFIG_PREALLOC_RX_SKB=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r1.ebuild
+          grep -Fq 'CONFIG_PREALLOC_TXQ=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r1.ebuild
           test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
           test -f source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
           test -f source/src/USB/driver_fw/drivers/aic_btusb/Makefile
           test -f source/src/USB/driver_fw/fw/aic8800D80/fw_patch_table_8800d80_u02.bin
-          grep -Fq 'set_cpus_allowed_ptr' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+          usb_source=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+          sed -i \
+            -e '/^[[:space:]]*int set_cpu_ret = 0;$/d' \
+            -e '/set_cpu_ret = set_cpus_allowed_ptr(current, cpumask_of(1));/d' \
+            -e '/set_cpu_ret is:%d/d' \
+            "$usb_source"
+          ! grep -Eq 'set_cpus_allowed_ptr|set_cpu_ret' "$usb_source"
           grep -Fq 'CONFIG_TXRX_THREAD_PRIO = y' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
 
       - name: Verify Manifest digests
