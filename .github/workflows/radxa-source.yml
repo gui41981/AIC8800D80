@@ -79,7 +79,7 @@ jobs:
 
       - name: Build Radxa RF test binaries
         run: |
-          make -C source/src/tools/aicrf_test clean all
+          make -C source/src/tools/aicrf_test all
           test -x source/src/tools/aicrf_test/wifi_test
           test -x source/src/tools/aicrf_test/bt_test
           file source/src/tools/aicrf_test/wifi_test source/src/tools/aicrf_test/bt_test
