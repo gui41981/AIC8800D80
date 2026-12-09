@@ -26,6 +26,10 @@ src_prepare() {
         fix-usb-build.patch
         fix-aic_btusb-use-bluez-by-default.patch
         fix-build-on-low-memory-devices.patch
+        fix-linux-6.1-build.patch
+        fix-linux-6.12-build.patch
+        fix-linux-6.17-build.patch
+        fix-linux-6.19-build.patch
         fix-linux-7.1-build.patch
         fix-linux-7.2-build.patch
         fix-linux-7.3-build.patch

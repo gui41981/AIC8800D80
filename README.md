@@ -29,7 +29,7 @@ Radxa source tree, in Debian series order for the USB driver:
 - USB build warning fixes
 - BlueZ default for `aic_btusb`
 - removal of nested `nproc` parallelism from the USB build
-- Linux 7.1, 7.2 and 7.3 compatibility fixes
+- Linux 6.1, 6.12, 6.17, 6.19, 7.1, 7.2 and 7.3 compatibility fixes
 - firmware-path overlap fix
 
 The USB suspend/reboot patch is deliberately not applied: it removes existing
