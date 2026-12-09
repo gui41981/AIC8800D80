@@ -93,8 +93,10 @@ src_compile() {
 src_install() {
     linux-mod-r1_src_install
 
-    insinto /lib/firmware/aic8800_fw/USB/aic8800D80
-    doins "${S}/src/USB/driver_fw/fw/aic8800D80/"*
+    # Match Radxa's aic8800-firmware.install for the USB transport:
+    # install every USB chipset firmware directory, not only D80.
+    insinto /lib/firmware/aic8800_fw/USB
+    doins -r "${S}/src/USB/driver_fw/fw/"*
 }
 
 pkg_postinst() {
