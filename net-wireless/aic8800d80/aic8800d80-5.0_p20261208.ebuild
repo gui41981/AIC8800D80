@@ -1,0 +1,69 @@
+EAPI=8
+
+inherit git-r3 linux-mod-r1
+
+DESCRIPTION="AICsemi AIC8800D80 USB WLAN driver, firmware loader and Bluetooth HCI transport"
+HOMEPAGE="https://github.com/radxa-pkg/aic8800"
+
+EGIT_REPO_URI="https://github.com/radxa-pkg/aic8800.git"
+EGIT_BRANCH="main"
+EGIT_COMMIT="09e8436256e4797706a4b87d30f54ec0ace2a8dd"
+S="${WORKDIR}/${P}"
+
+# The source is pinned to an immutable commit; this is not a live build.
+PROPERTIES=""
+
+LICENSE="GPL-2"
+SLOT="0"
+KEYWORDS="amd64"
+
+CONFIG_CHECK="USB CFG80211 BT"
+
+src_prepare() {
+    local patch
+    local -a patches=(
+        fix-usb-firmware-path.patch
+        fix-usb-build.patch
+        fix-aic_btusb-use-bluez-by-default.patch
+        fix-build-on-low-memory-devices.patch
+        fix-linux-7.1-build.patch
+        fix-linux-7.2-build.patch
+        fix-linux-7.3-build.patch
+        fix-sprintf-fw-path-overlap.patch
+    )
+
+    for patch in "${patches[@]}"; do
+        eapply "${S}/debian/patches/${patch}"
+    done
+
+    eapply_user
+}
+
+src_compile() {
+    local -a modlist=(
+        "aic_load_fw=kernel/drivers/net/wireless/aic8800:${S}/src/USB/driver_fw/drivers/aic8800/aic_load_fw"
+        "aic8800_fdrv=kernel/drivers/net/wireless/aic8800:${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv"
+        "aic_btusb=kernel/drivers/bluetooth/aic8800:${S}/src/USB/driver_fw/drivers/aic_btusb"
+    )
+
+    local -a modargs=(
+        "KDIR=${KV_OUT_DIR}"
+        "KVER=${KV_FULL}"
+        "CONFIG_PLATFORM_UBUNTU=y"
+        "CONFIG_USE_FW_REQUEST=n"
+        "CONFIG_AIC8800_BTUSB_SUPPORT=m"
+    )
+
+    linux-mod-r1_src_compile
+}
+
+src_install() {
+    linux-mod-r1_src_install
+
+    insinto /lib/firmware/aic8800_fw/USB/aic8800D80
+    doins "${S}/src/USB/driver_fw/fw/aic8800D80/"*
+}
+
+pkg_postinst() {
+    linux-mod-r1_pkg_postinst
+}

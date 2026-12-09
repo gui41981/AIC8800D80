@@ -1,0 +1,66 @@
+name: Radxa source validation
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout overlay
+        uses: actions/checkout@v4
+
+      - name: Fetch pinned Radxa source
+        run: |
+          git init source
+          git -C source remote add origin https://github.com/radxa-pkg/aic8800.git
+          git -C source fetch --depth 1 origin 09e8436256e4797706a4b87d30f54ec0ace2a8dd
+          git -C source checkout --detach FETCH_HEAD
+
+      - name: Apply selected upstream patches
+        run: |
+          for patch in \
+            fix-usb-firmware-path.patch \
+            fix-usb-build.patch \
+            fix-aic_btusb-use-bluez-by-default.patch \
+            fix-build-on-low-memory-devices.patch \
+            fix-linux-7.1-build.patch \
+            fix-linux-7.2-build.patch \
+            fix-linux-7.3-build.patch \
+            fix-sprintf-fw-path-overlap.patch
+          do
+            git -C source apply --check "debian/patches/$patch"
+            git -C source apply "debian/patches/$patch"
+          done
+
+      - name: Validate ebuild and source layout
+        run: |
+          bash -n net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
+          grep -Fq '09e8436256e4797706a4b87d30f54ec0ace2a8dd' net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
+          test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
+          test -f source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
+          test -f source/src/USB/driver_fw/drivers/aic_btusb/Makefile
+          test -f source/src/USB/driver_fw/fw/aic8800D80/fw_patch_table_8800d80_u02.bin
+          grep -Fq 'set_cpus_allowed_ptr' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+          grep -Fq 'CONFIG_TXRX_THREAD_PRIO = y' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
+          git -C source diff --check
+
+      - name: Verify Manifest digests
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          root = Path("net-wireless/aic8800d80")
+          for row in (root / "Manifest").read_text().splitlines():
+              kind, name, size, b2_label, b2_expected, sha_label, sha_expected = row.split()
+              path = root / name
+              data = path.read_bytes()
+              assert len(data) == int(size), name
+              assert b2_label == "BLAKE2B" and hashlib.blake2b(data, digest_size=64).hexdigest() == b2_expected, name
+              assert sha_label == "SHA512" and hashlib.sha512(data).hexdigest() == sha_expected, name
+          print("Manifest verified")
+          PY

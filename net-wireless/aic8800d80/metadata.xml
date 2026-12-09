@@ -2,7 +2,8 @@
 <!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
 <pkgmetadata>
   <longdescription>
-    AIC8800D80 USB WLAN driver, firmware loader and Bluetooth ACL bulk TX
-    zero-length-packet quirk.
+    Radxa-packaged AICsemi USB driver for the AIC8800D80: firmware loader,
+    WLAN full-MAC driver and Bluetooth HCI transport. Firmware is installed
+    in the upstream USB firmware directory.
   </longdescription>
 </pkgmetadata>
