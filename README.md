@@ -43,10 +43,12 @@ is also omitted because this package targets the user's `a69c` device IDs.
 
 ## CPU affinity
 
-The upstream `CONFIG_TXRX_THREAD_PRIO` and USB RX/TX thread CPU-1 affinity
-behavior are retained unchanged. If HDMI/i915 instability returns, the first
-isolated diagnostic is to remove only that CPU affinity, without changing USB
-queueing, timing, or teardown logic.
+The two forced CPU-1 affinities in Radxa's `usb_bustx_thread()` and
+`usb_busrx_thread()` are removed in the ebuild's `src_prepare()`. The
+`CONFIG_TXRX_THREAD_PRIO` handling remains unchanged. No USB queueing, timing,
+allocation, or teardown behavior is modified by this deviation. The reason is
+to avoid concentrating both USB worker threads on one CPU while diagnosing
+the HDMI/i915 instability observed on the target Latitude 5300.
 
 ## Build validation
 
