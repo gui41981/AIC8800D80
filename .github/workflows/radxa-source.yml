@@ -72,6 +72,7 @@ jobs:
             -e '/^[[:space:]]*int set_cpu_ret = 0;$/d' \
             -e '/set_cpu_ret = set_cpus_allowed_ptr(current, cpumask_of(1));/d' \
             -e '/set_cpu_ret is:%d/d' \
+            -e '/change cpu to:%d/d' \
             "$usb_source"
           ! grep -Eq 'set_cpus_allowed_ptr|set_cpu_ret' "$usb_source"
           grep -Fq 'CONFIG_TXRX_THREAD_PRIO = y' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
