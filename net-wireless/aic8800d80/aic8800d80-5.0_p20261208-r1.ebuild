@@ -71,9 +71,22 @@ src_prepare() {
 }
 
 src_compile() {
+    local wifi_dir="${S}/src/USB/driver_fw/drivers/aic8800"
+
+    # Radxa's parent Kbuild is required: it builds aic_load_fw and aic8800_fdrv
+    # in one modpost pass so the WLAN module can resolve loader/preallocation symbols.
+    emake -C "${wifi_dir}" \
+        KDIR="${KV_OUT_DIR}" \
+        KVER="${KV_FULL}" \
+        ARCH=x86 \
+        CROSS_COMPILE= \
+        CONFIG_PLATFORM_UBUNTU=y \
+        CONFIG_USE_FW_REQUEST=n \
+        CONFIG_PREALLOC_RX_SKB=y \
+        CONFIG_PREALLOC_TXQ=y
+
+    # Bluetooth is an independent module and can use linux-mod-r1 normally.
     local -a modlist=(
-        "aic_load_fw=kernel/drivers/net/wireless/aic8800:${S}/src/USB/driver_fw/drivers/aic8800/aic_load_fw"
-        "aic8800_fdrv=kernel/drivers/net/wireless/aic8800:${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv"
         "aic_btusb=kernel/drivers/bluetooth/aic8800:${S}/src/USB/driver_fw/drivers/aic_btusb"
     )
 
@@ -82,8 +95,6 @@ src_compile() {
         "KVER=${KV_FULL}"
         "CONFIG_PLATFORM_UBUNTU=y"
         "CONFIG_USE_FW_REQUEST=n"
-        "CONFIG_PREALLOC_RX_SKB=y"
-        "CONFIG_PREALLOC_TXQ=y"
         "CONFIG_AIC8800_BTUSB_SUPPORT=m"
     )
 
@@ -94,6 +105,13 @@ src_compile() {
 }
 
 src_install() {
+    # Stage the two Wi-Fi modules before linux-mod-r1_src_install so its
+    # modules_post_process handles all three kernel modules together.
+    insinto "/lib/modules/${KV_FULL}/kernel/drivers/net/wireless/aic8800"
+    doins \
+        "${S}/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_load_fw.ko" \
+        "${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aic8800_fdrv.ko"
+
     linux-mod-r1_src_install
 
     # Match Radxa's aic8800-firmware.install for the USB transport:
