@@ -64,6 +64,7 @@ src_prepare() {
         -e '/^[[:space:]]*int set_cpu_ret = 0;$/d' \
         -e '/set_cpu_ret = set_cpus_allowed_ptr(current, cpumask_of(1));/d' \
         -e '/set_cpu_ret is:%d/d' \
+        -e '/change cpu to:%d/d' \
         "${usb_source}"
 
     eapply_user
