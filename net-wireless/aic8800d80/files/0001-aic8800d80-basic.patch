@@ -25,42 +25,13 @@ diff --git a/drivers/aic8800/aic8800_fdrv/Makefile b/drivers/aic8800/aic8800_fdr
 diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
 --- a/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
 +++ b/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
-@@ -2326,7 +2326,7 @@
-         usb_dev->chipid = PRODUCT_ID_AIC8800DW;
- 		AICWFDBG(LOGINFO, "%s USE AIC8800DW\r\n", __func__);
-         return 0;
--    }else if(pid == USB_PRODUCT_ID_AIC8800D81 || pid == USB_PRODUCT_ID_AIC8800D41
-+    }else if(pid == USB_PRODUCT_ID_AIC8800D80 || pid == USB_PRODUCT_ID_AIC8800D81 || pid == USB_PRODUCT_ID_AIC8800D41
- 		|| pid == USB_PRODUCT_ID_TENDA_U11 || pid == USB_PRODUCT_ID_TENDA_U11_PRO
- 		|| pid == USB_PRODUCT_ID_AIC8800M80_CUS0 || pid == USB_PRODUCT_ID_AIC8800M80_CUS1
- 		|| pid == USB_PRODUCT_ID_AIC8800M80_CUS2
-@@ -2642,6 +2642,7 @@
+@@ -2642,6 +2642,6 @@
  #else
      {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8801, 0xff, 0xff, 0xff)},
      {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8800D81, 0xff, 0xff, 0xff)},
-+    {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8800D80, 0xff, 0xff, 0xff)},
      {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8800D41, 0xff, 0xff, 0xff)},
      {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8800DC, 0xff, 0xff, 0xff)},
      {USB_DEVICE_AND_INTERFACE_INFO(USB_VENDOR_ID_AIC, USB_PRODUCT_ID_AIC8800DE, 0xff, 0xff, 0xff)},
-diff --git a/drivers/aic8800/aic8800_fdrv/aicwf_usb.h b/drivers/aic8800/aic8800_fdrv/aicwf_usb.h
---- a/drivers/aic8800/aic8800_fdrv/aicwf_usb.h
-+++ b/drivers/aic8800/aic8800_fdrv/aicwf_usb.h
-@@ -33,6 +33,7 @@
- #define USB_PRODUCT_ID_AIC8800DC        0x88dc
- #define USB_PRODUCT_ID_AIC8800DW        0x88dd
- #define USB_PRODUCT_ID_AIC8800DE        0x88de
-+#define USB_PRODUCT_ID_AIC8800D80       0x8d80
- #define USB_PRODUCT_ID_AIC8800D81       0x8d81
- #define USB_PRODUCT_ID_AIC8800D81X2     0x8d91
- #define USB_PRODUCT_ID_AIC8800D89X2     0x8d99
-@@ -41,6 +42,7 @@
- #define USB_PRODUCT_ID_AIC8800DC        0x88dc
- #define USB_PRODUCT_ID_AIC8800DE        0x88de
- #define USB_PRODUCT_ID_AIC8800DW        0x88dd
-+#define USB_PRODUCT_ID_AIC8800D80       0x8d80
- #define USB_PRODUCT_ID_AIC8800D81       0x8d81
- #define USB_PRODUCT_ID_AIC8800D41       0x8d41
- #define USB_PRODUCT_ID_AIC8800D81X2     0x8d91
 diff --git a/drivers/aic8800/aic_load_fw/aicwf_rx_prealloc.c b/drivers/aic8800/aic_load_fw/aicwf_rx_prealloc.c
 --- a/drivers/aic8800/aic_load_fw/aicwf_rx_prealloc.c
 +++ b/drivers/aic8800/aic_load_fw/aicwf_rx_prealloc.c
