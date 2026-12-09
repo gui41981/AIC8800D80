@@ -88,6 +88,9 @@ src_compile() {
     )
 
     linux-mod-r1_src_compile
+
+    # Radxa ships these userspace RF diagnostic tools in its separate aicrf-test package.
+    emake -C "${S}/src/tools/aicrf_test" CROSS_COMPILE=
 }
 
 src_install() {
@@ -97,6 +100,9 @@ src_install() {
     # install every USB chipset firmware directory, not only D80.
     insinto /lib/firmware/aic8800_fw/USB
     doins -r "${S}/src/USB/driver_fw/fw/"*
+
+    dobin "${S}/src/tools/aicrf_test/wifi_test"
+    dobin "${S}/src/tools/aicrf_test/bt_test"
 }
 
 pkg_postinst() {
