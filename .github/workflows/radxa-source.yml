@@ -77,6 +77,13 @@ jobs:
           ! grep -Eq 'set_cpus_allowed_ptr|set_cpu_ret' "$usb_source"
           grep -Fq 'CONFIG_TXRX_THREAD_PRIO = y' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
 
+      - name: Build Radxa RF test binaries
+        run: |
+          make -C source/src/tools/aicrf_test clean all
+          test -x source/src/tools/aicrf_test/wifi_test
+          test -x source/src/tools/aicrf_test/bt_test
+          file source/src/tools/aicrf_test/wifi_test source/src/tools/aicrf_test/bt_test
+
       - name: Verify Manifest digests
         run: |
           python3 - <<'PY'
