@@ -45,6 +45,8 @@ jobs:
         run: |
           bash -n net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
           grep -Fq '09e8436256e4797706a4b87d30f54ec0ace2a8dd' net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
+          grep -Fq 'CONFIG_PREALLOC_RX_SKB=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
+          grep -Fq 'CONFIG_PREALLOC_TXQ=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208.ebuild
           test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
           test -f source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
           test -f source/src/USB/driver_fw/drivers/aic_btusb/Makefile

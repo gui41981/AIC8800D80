@@ -16,6 +16,10 @@ The ebuild builds and installs all three upstream USB modules:
 - `aic8800_fdrv`: WLAN driver.
 - `aic_btusb`: Bluetooth USB HCI transport, using the BlueZ configuration.
 
+The build keeps Radxa's parent-Makefile defaults for RX skb and TX queue
+preallocation instead of silently changing them by building the subdirectories
+independently.
+
 The D80 U02 firmware files are installed under:
 
 `/lib/firmware/aic8800_fw/USB/aic8800D80/`

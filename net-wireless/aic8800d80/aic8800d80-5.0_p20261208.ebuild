@@ -57,6 +57,8 @@ src_compile() {
         "KVER=${KV_FULL}"
         "CONFIG_PLATFORM_UBUNTU=y"
         "CONFIG_USE_FW_REQUEST=n"
+        "CONFIG_PREALLOC_RX_SKB=y"
+        "CONFIG_PREALLOC_TXQ=y"
         "CONFIG_AIC8800_BTUSB_SUPPORT=m"
     )
 
