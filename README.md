@@ -50,6 +50,18 @@ allocation, or teardown behavior is modified by this deviation. The reason is
 to avoid concentrating both USB worker threads on one CPU while diagnosing
 the HDMI/i915 instability observed on the target Latitude 5300.
 
+## r3 targeted USB-path corrections
+
+The r3 ebuild additionally removes the 100 ms busy-wait from the WLAN command
+allocator while its IRQ-saving spinlock is held, and checks allocator exhaustion
+in both WLAN message-send call sites before dereferencing the command object.
+It also removes the 10 ms busy-wait from RX preallocation while its spinlock is
+held; this allocation path can be reached while rearming USB RX transfers.
+These changes remove long busy-waits from IRQ-disabled critical sections without
+introducing replacement delays, changing CPU affinity, or altering USB queue
+and teardown policy. They are source-level corrections; a build and runtime
+validation against the target kernel are still required.
+
 ## Build validation
 
 The GitHub Actions workflow checks out the pinned Radxa commit, applies the
