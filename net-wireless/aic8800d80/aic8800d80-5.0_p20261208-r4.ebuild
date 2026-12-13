@@ -125,7 +125,7 @@ src_prepare() {
     sed -i \
         -e '/^[[:space:]]*mdelay(100);$/d' \
         -e '/usb submit msg rx urb fail:/,/^    return 0;$/ s/^    return 0;$/    return ret;/' \
-        -e '/if (aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf))/,/^        }/ { /if (usb_dev->state != USB_UP_ST)/,+1c\            return; }' \
+        -e '/usb msg rx refill fail/{n;N;s/if (usb_dev->state != USB_UP_ST)\n[[:space:]]*return;/return;/;}' \\
         "${usb_rx}"
 
     eapply_user
