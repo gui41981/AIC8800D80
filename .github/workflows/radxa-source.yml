@@ -59,7 +59,9 @@ jobs:
 
       - name: Validate ebuild and source layout
         run: |
-          bash -n net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r1.ebuild
+          for ebuild in net-wireless/aic8800d80/*.ebuild; do
+            bash -n "$ebuild"
+          done
           grep -Fq '09e8436256e4797706a4b87d30f54ec0ace2a8dd' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r1.ebuild
           grep -Fq 'CONFIG_PREALLOC_RX_SKB=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r1.ebuild
           grep -Fq 'CONFIG_PREALLOC_TXQ=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r1.ebuild
@@ -76,6 +78,16 @@ jobs:
             "$usb_source"
           ! grep -Eq 'set_cpus_allowed_ptr|set_cpu_ret' "$usb_source"
           grep -Fq 'CONFIG_TXRX_THREAD_PRIO = y' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
+          usb_rx=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+          test "$(grep -Fc 'mdelay(100);' "$usb_rx")" -eq 3
+          sed -i \
+            -e '/^[[:space:]]*mdelay(100);$/d' \
+            -e '/usb submit msg rx urb fail:/,/^    return 0;$/ s/^    return 0;$/    return ret;/' \
+            -e '/if (aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf))/,/^        }/ { /if (usb_dev->state != USB_UP_ST)/,+1c\            return; }' \
+            "$usb_rx"
+          ! grep -Fq 'mdelay(100);' "$usb_rx"
+          grep -Fq 'return ret;' "$usb_rx"
+          grep -Fq 'if (aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)) {' "$usb_rx"
 
       - name: Build Radxa RF test binaries
         run: |
