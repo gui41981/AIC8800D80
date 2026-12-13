@@ -67,3 +67,11 @@ validation against the target kernel are still required.
 The GitHub Actions workflow checks out the pinned Radxa commit, applies the
 selected upstream patches in order, and checks the ebuild and source layout.
 It does not replace a real module build against the target Gentoo 7.3.8 kernel.
+
+The r4 ebuild also removes the 100 ms busy-waits from USB RX URB submission
+failure paths. The optional message-IN endpoint now returns the actual
+submission error and stops refilling on that failure instead of reporting
+success and cycling on the same returned buffer. No retry delay is added;
+subsequent RX completions can refill the pool normally. The CI workflow checks
+all ebuild shell syntax and exercises these source transformations against the
+pinned Radxa revision.
