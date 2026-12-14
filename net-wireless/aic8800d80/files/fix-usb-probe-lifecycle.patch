@@ -1,0 +1,629 @@
+From: ChatGPT
+Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
+
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+@@ -82,114 +82,133 @@
+-int aicwf_bus_init(uint bus_hdrlen, struct device *dev)
+-{
+-    int ret = 0;
+-    struct aicwf_bus *bus_if;
+-
+-    if (!dev) {
+-        AICWFDBG(LOGERROR, "device not found\n");
+-        return -1;
+-    }
+-    bus_if = dev_get_drvdata(dev);
+-    #if defined CONFIG_USB_SUPPORT && defined CONFIG_USB_NO_TRANS_DMA_MAP
+-    #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 35))
+-    bus_if->cmd_buf = usb_alloc_coherent(bus_if->bus_priv.usb->udev, CMD_BUF_MAX, (in_interrupt() ? GFP_ATOMIC : GFP_KERNEL), &bus_if->bus_priv.usb->cmd_dma_trans_addr);
+-    #else
+-    bus_if->cmd_buf = usb_buffer_alloc(bus_if->bus_priv.usb->udev, CMD_BUF_MAX, (in_interrupt() ? GFP_ATOMIC : GFP_KERNEL), &bus_if->bus_priv.usb->cmd_dma_trans_addr);
+-    #endif
+-    #else
+-    bus_if->cmd_buf = kzalloc(CMD_BUF_MAX, GFP_KERNEL);
+-    #endif
+-    if(!bus_if->cmd_buf) {
+-        ret = -ENOMEM;
+-        AICWFDBG(LOGERROR, "proto_attach failed\n");
+-        goto fail;
+-    }
+-    memset(bus_if->cmd_buf, '\0', CMD_BUF_MAX);
+-
+-    init_completion(&bus_if->bustx_trgg);
+-    init_completion(&bus_if->busrx_trgg);
+-#ifdef CONFIG_USB_MSG_IN_EP
+-	if(bus_if->bus_priv.usb->msg_in_pipe) {
+-		init_completion(&bus_if->msg_busrx_trgg);
+-	}
+-#endif
+-
+-#ifdef AICWF_SDIO_SUPPORT
+-    bus_if->bustx_thread = kthread_run(sdio_bustx_thread, (void *)bus_if, "aicwf_bustx_thread");
+-    bus_if->busrx_thread = kthread_run(sdio_busrx_thread, (void *)bus_if->bus_priv.sdio->rx_priv, "aicwf_busrx_thread");
+-#endif
+-#ifdef AICWF_USB_SUPPORT
+-    bus_if->busrx_thread = kthread_run(usb_busrx_thread, (void *)bus_if->bus_priv.usb->rx_priv, "aicwf_busrx_thread");
+-    bus_if->bustx_thread = kthread_run(usb_bustx_thread, (void *)bus_if, "aicwf_bustx_thread");
+-
+-#if 1
+-	//waiting for rx/tx thread init finish
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 14, 0)
+-	while(bus_if->busrx_thread->__state != TASK_INTERRUPTIBLE ||
+-		bus_if->bustx_thread->__state != TASK_INTERRUPTIBLE)
+-#else
+-	while(bus_if->busrx_thread->state != TASK_INTERRUPTIBLE ||
+-		bus_if->bustx_thread->state != TASK_INTERRUPTIBLE)
+-#endif
+-	{
+-		AICWFDBG(LOGINFO, "%s waiting for rx/tx thread init finish \r\n", __func__);
+-		msleep(100);
+-	}
+-	//waiting for rx/tx thread Initialization finish
+-#endif
+-	
+-#ifdef CONFIG_USB_MSG_IN_EP
+-	if(bus_if->bus_priv.usb->msg_in_pipe)
+-	{
+-		bus_if->msg_busrx_thread = kthread_run(usb_msg_busrx_thread, (void *)bus_if->bus_priv.usb->rx_priv, "aicwf_msg_busrx_thread");
+-	}
+-#endif
+-
+-#ifdef CONFIG_RX_TASKLET//AIDEN tasklet
+-	AICWFDBG(LOGINFO, "%s use tasklet for rx \r\n", __func__);
+-	tasklet_init(&((bus_if->bus_priv.usb)->recv_tasklet),
+-		(void(*)(unsigned long))aicwf_tasklet_rxframes,
+-		(unsigned long)(bus_if->bus_priv.usb)->rx_priv);
+-#endif
+-
+-#ifdef CONFIG_TX_TASKLET//AIDEN tasklet
+-	AICWFDBG(LOGINFO, "%s use tasklet for tx \r\n", __func__);
+-	tasklet_init(&((bus_if->bus_priv.usb)->xmit_tasklet),
+-		(void(*)(unsigned long))aicwf_tasklet_tx_process,
+-		(unsigned long)(bus_if->bus_priv.usb));
+-#endif
+-
+-
+-#endif
+-
+-    if (IS_ERR(bus_if->bustx_thread)) {
+-        bus_if->bustx_thread  = NULL;
+-        AICWFDBG(LOGERROR, "aicwf_bustx_thread run fail\n");
+-        goto fail;
+-    }
+-
+-    if (IS_ERR(bus_if->busrx_thread)) {
+-        bus_if->busrx_thread  = NULL;
+-        AICWFDBG(LOGERROR, "aicwf_bustx_thread run fail\n");
+-        goto fail;
+-    }
+-
+-#ifdef CONFIG_USB_MSG_IN_EP
+-	if(bus_if->bus_priv.usb->msg_in_pipe){
+-		if (IS_ERR(bus_if->msg_busrx_thread)) {
+-			bus_if->msg_busrx_thread  = NULL;
+-			txrx_err("aicwf_msg_busrx_thread run fail\n");
+-			goto fail;
+-		}
+-	}
+-#endif
+-
+-
+-    return ret;
+-fail:
+-    aicwf_bus_deinit(dev);
+-
+-    return ret;
+-}
+-
+-void aicwf_usb_cancel_all_urbs(struct aic_usb_dev *usb_dev);
+-
++int aicwf_bus_init(uint bus_hdrlen, struct device *dev)
++{
++    int ret = 0;
++    struct aicwf_bus *bus_if;
++
++    if (!dev) {
++        AICWFDBG(LOGERROR, "device not found\n");
++        return -1;
++    }
++    bus_if = dev_get_drvdata(dev);
++#ifdef AICWF_USB_SUPPORT
++#ifdef CONFIG_RX_TASKLET//AIDEN tasklet
++	AICWFDBG(LOGINFO, "%s use tasklet for rx \r\n", __func__);
++	tasklet_init(&((bus_if->bus_priv.usb)->recv_tasklet),
++		(void(*)(unsigned long))aicwf_tasklet_rxframes,
++		(unsigned long)(bus_if->bus_priv.usb)->rx_priv);
++#endif
++
++#ifdef CONFIG_TX_TASKLET//AIDEN tasklet
++	AICWFDBG(LOGINFO, "%s use tasklet for tx \r\n", __func__);
++	tasklet_init(&((bus_if->bus_priv.usb)->xmit_tasklet),
++		(void(*)(unsigned long))aicwf_tasklet_tx_process,
++		(unsigned long)(bus_if->bus_priv.usb));
++#endif
++#endif
++    #if defined CONFIG_USB_SUPPORT && defined CONFIG_USB_NO_TRANS_DMA_MAP
++    #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 35))
++    bus_if->cmd_buf = usb_alloc_coherent(bus_if->bus_priv.usb->udev, CMD_BUF_MAX, (in_interrupt() ? GFP_ATOMIC : GFP_KERNEL), &bus_if->bus_priv.usb->cmd_dma_trans_addr);
++    #else
++    bus_if->cmd_buf = usb_buffer_alloc(bus_if->bus_priv.usb->udev, CMD_BUF_MAX, (in_interrupt() ? GFP_ATOMIC : GFP_KERNEL), &bus_if->bus_priv.usb->cmd_dma_trans_addr);
++    #endif
++    #else
++    bus_if->cmd_buf = kzalloc(CMD_BUF_MAX, GFP_KERNEL);
++    #endif
++    if(!bus_if->cmd_buf) {
++        ret = -ENOMEM;
++        AICWFDBG(LOGERROR, "proto_attach failed\n");
++        goto fail;
++    }
++    memset(bus_if->cmd_buf, '\0', CMD_BUF_MAX);
++
++    init_completion(&bus_if->bustx_trgg);
++    init_completion(&bus_if->busrx_trgg);
++#ifdef CONFIG_USB_MSG_IN_EP
++	if(bus_if->bus_priv.usb->msg_in_pipe) {
++		init_completion(&bus_if->msg_busrx_trgg);
++	}
++#endif
++
++#ifdef AICWF_SDIO_SUPPORT
++    bus_if->bustx_thread = kthread_run(sdio_bustx_thread, (void *)bus_if, "aicwf_bustx_thread");
++    bus_if->busrx_thread = kthread_run(sdio_busrx_thread, (void *)bus_if->bus_priv.sdio->rx_priv, "aicwf_busrx_thread");
++#endif
++#ifdef AICWF_USB_SUPPORT
++    bus_if->busrx_thread = kthread_run(usb_busrx_thread, (void *)bus_if->bus_priv.usb->rx_priv, "aicwf_busrx_thread");
++    bus_if->bustx_thread = kthread_run(usb_bustx_thread, (void *)bus_if, "aicwf_bustx_thread");
++    if (IS_ERR(bus_if->busrx_thread)) {
++        ret = PTR_ERR(bus_if->busrx_thread);
++        bus_if->busrx_thread = NULL;
++        AICWFDBG(LOGERROR, "aicwf_busrx_thread run fail: %d\\n", ret);
++    }
++    if (IS_ERR(bus_if->bustx_thread)) {
++        if (!ret)
++            ret = PTR_ERR(bus_if->bustx_thread);
++        bus_if->bustx_thread = NULL;
++        AICWFDBG(LOGERROR, "aicwf_bustx_thread run fail: %d\\n", ret);
++    }
++
++#if 1
++	//waiting for rx/tx thread init finish
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 14, 0)
++	if (!ret)
++	while(bus_if->busrx_thread->__state != TASK_INTERRUPTIBLE ||
++		bus_if->bustx_thread->__state != TASK_INTERRUPTIBLE)
++#else
++	if (!ret)
++	while(bus_if->busrx_thread->state != TASK_INTERRUPTIBLE ||
++		bus_if->bustx_thread->state != TASK_INTERRUPTIBLE)
++#endif
++	{
++		AICWFDBG(LOGINFO, "%s waiting for rx/tx thread init finish \r\n", __func__);
++		msleep(100);
++	}
++	//waiting for rx/tx thread Initialization finish
++#endif
++	
++#ifdef CONFIG_USB_MSG_IN_EP
++	if(!ret && bus_if->bus_priv.usb->msg_in_pipe)
++	{
++		bus_if->msg_busrx_thread = kthread_run(usb_msg_busrx_thread, (void *)bus_if->bus_priv.usb->rx_priv, "aicwf_msg_busrx_thread");
++	}
++#endif
++
++
++
++    if (ret)
++        goto fail;
++
++#endif
++
++    if (IS_ERR(bus_if->bustx_thread)) {
++        bus_if->bustx_thread  = NULL;
++        AICWFDBG(LOGERROR, "aicwf_bustx_thread run fail\n");
++        goto fail;
++    }
++
++    if (IS_ERR(bus_if->busrx_thread)) {
++        bus_if->busrx_thread  = NULL;
++        AICWFDBG(LOGERROR, "aicwf_bustx_thread run fail\n");
++        goto fail;
++    }
++
++#ifdef CONFIG_USB_MSG_IN_EP
++	if(bus_if->bus_priv.usb->msg_in_pipe){
++		if (IS_ERR(bus_if->msg_busrx_thread)) {
++            ret = PTR_ERR(bus_if->msg_busrx_thread);
++			bus_if->msg_busrx_thread  = NULL;
++			txrx_err("aicwf_msg_busrx_thread run fail\n");
++			goto fail;
++		}
++	}
++#endif
++
++
++    return ret;
++fail:
++    aicwf_bus_deinit(dev);
++
++    return ret;
++}
++
++void aicwf_usb_cancel_all_urbs(struct aic_usb_dev *usb_dev);
++
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+@@ -2405,189 +2405,184 @@
+-static int aicwf_usb_probe(struct usb_interface *intf, const struct usb_device_id *id)
+-{
+-    int ret = 0;
+-    struct usb_device *usb = interface_to_usbdev(intf);
+-    struct aicwf_bus *bus_if = NULL;
+-    struct device *dev = NULL;
+-    struct aicwf_rx_priv* rx_priv = NULL;
+-    struct aic_usb_dev *usb_dev = NULL;
+-    #ifdef CONFIG_USB_TX_AGGR
+-    struct aicwf_tx_priv *tx_priv = NULL;
+-    #endif
+-
+-    usb_dev = kzalloc(sizeof(struct aic_usb_dev), GFP_ATOMIC);
+-
+-    AICWFDBG(LOGDEBUG, "%s usb_dev:%d usb_tx_buf:%d usb_rx_buf:%d\r\n", 
+-        __func__, 
+-        (int)sizeof(struct aic_usb_dev),
+-        (int)sizeof(struct aicwf_usb_buf) * AICWF_USB_TX_URBS,
+-        (int)sizeof(struct aicwf_usb_buf) * AICWF_USB_RX_URBS);
+-
+-
+-    if (!usb_dev) {
+-        AICWFDBG(LOGERROR, "%s usb_dev kzalloc fail\r\n", __func__);
+-        return -ENOMEM;
+-    }
+-
+-    usb_dev->usb_tx_buf = vmalloc(sizeof(struct aicwf_usb_buf) * AICWF_USB_TX_URBS);
+-    usb_dev->usb_rx_buf = vmalloc(sizeof(struct aicwf_usb_buf) * AICWF_USB_RX_URBS);
+-
+-    if(!usb_dev->usb_tx_buf || !usb_dev->usb_rx_buf){
+-        if(usb_dev->usb_tx_buf){
+-            vfree(usb_dev);
+-        }
+-        
+-        if(usb_dev->usb_tx_buf){
+-            vfree(usb_dev);
+-        }
+-        
+-        if(usb_dev){
+-            kfree(usb_dev);
+-        }
+-        AICWFDBG(LOGERROR, "%s usb_tx_buf or usb_rx_buf vmalloc fail\r\n", __func__);
+-        return -ENOMEM;
+-    }
+-
+-    memset(usb_dev->usb_tx_buf, 
+-        0, 
+-        (int)(sizeof(struct aicwf_usb_buf) * AICWF_USB_TX_URBS));
+-
+-    memset(usb_dev->usb_rx_buf, 
+-        0, 
+-        (int)(sizeof(struct aicwf_usb_buf) * AICWF_USB_RX_URBS));
+-
+-
+-    usb_dev->udev = usb;
+-    usb_dev->dev = &usb->dev;
+-    usb_set_intfdata(intf, usb_dev);
+-
+-	ret = aicwf_usb_chipmatch(usb_dev, id->idVendor, id->idProduct);
+-
+-	if (ret < 0) {
+-        AICWFDBG(LOGERROR, "%s pid:0x%04X vid:0x%04X unsupport\n", 
+-			__func__, id->idVendor, id->idProduct);
+-        goto out_free_bus;
+-    }
+-
+-    ret = aicwf_parse_usb(usb_dev, intf);
+-    if (ret) {
+-        AICWFDBG(LOGERROR, "aicwf_parse_usb err %d\n", ret);
+-        goto out_free;
+-    }
+-
+-    ret = aicwf_usb_init(usb_dev);
+-    if (ret) {
+-        AICWFDBG(LOGERROR, "aicwf_usb_init err %d\n", ret);
+-        goto out_free;
+-    }
+-
+-    bus_if = kzalloc(sizeof(struct aicwf_bus), GFP_ATOMIC);
+-    if (!bus_if) {
+-        ret = -ENOMEM;
+-        goto out_free_usb;
+-    }
+-
+-    dev = usb_dev->dev;
+-    bus_if->dev = dev;
+-    usb_dev->bus_if = bus_if;
+-    bus_if->bus_priv.usb = usb_dev;
+-    dev_set_drvdata(dev, bus_if);
+-
+-    bus_if->ops = &aicwf_usb_bus_ops;
+-
+-    rx_priv = aicwf_rx_init(usb_dev);
+-    if(!rx_priv) {
+-       AICWFDBG(LOGERROR, "rx init failed\n");
+-        ret = -1;
+-        goto out_free_bus;
+-    }
+-    usb_dev->rx_priv = rx_priv;
+-
+-#ifdef CONFIG_USB_TX_AGGR
+-    tx_priv = aicwf_tx_init(usb_dev);
+-    if(!tx_priv) {
+-        usb_err("tx init fail\n");
+-        goto out_free_bus;
+-    }
+-    usb_dev->tx_priv = tx_priv;
+-    aicwf_frame_queue_init(&tx_priv->txq, 8, TXQLEN);
+-    spin_lock_init(&tx_priv->txqlock);
+-    spin_lock_init(&tx_priv->txdlock);
+-#endif
+-
+-    ret = aicwf_bus_init(0, dev);
+-    if (ret < 0) {
+-        AICWFDBG(LOGERROR, "aicwf_bus_init err %d\n", ret);
+-        goto out_free_bus;
+-    }
+-
+-    ret = aicwf_bus_start(bus_if);
+-    if (ret < 0) {
+-        AICWFDBG(LOGERROR, "aicwf_bus_start err %d\n", ret);
+-        goto out_free_bus;
+-    }
+-
+-    ret = aicwf_rwnx_usb_platform_init(usb_dev);
+-	if (ret < 0) {
+-        AICWFDBG(LOGERROR, "aicwf_rwnx_usb_platform_init err %d\n", ret);
+-        goto out_free_bus;
+-    }
+-    aicwf_hostif_ready();
+-
+-#ifdef CONFIG_GPIO_WAKEUP
+-	rwnx_register_hostwake_irq(usb_dev->dev);
+-#endif
+-
+-    return 0;
+-
+-out_free_bus:
+-    aicwf_bus_deinit(dev);
+-    kfree(bus_if);
+-out_free_usb:
+-    aicwf_usb_deinit(usb_dev);
+-out_free:
+-    usb_err("failed with errno %d\n", ret);
+-    vfree(usb_dev->usb_tx_buf);
+-    vfree(usb_dev->usb_rx_buf);
+-    kfree(usb_dev);
+-    usb_set_intfdata(intf, NULL);
+-    return ret;
+-}
+-
+-static void aicwf_usb_disconnect(struct usb_interface *intf)
+-{
+-    struct aic_usb_dev *usb_dev =
+-            (struct aic_usb_dev *) usb_get_intfdata(intf);
+-    AICWFDBG(LOGINFO, "%s Enter\r\n", __func__);
+-
+-	if(g_rwnx_plat->wait_disconnect_cb == false){
+-		atomic_set(&aicwf_deinit_atomic, 0);
+-		down(&aicwf_deinit_sem);
+-	}
+-
+-    if (!usb_dev){
+-		AICWFDBG(LOGERROR, "%s usb_dev is null \r\n", __func__);
+-        return;
+-    }
+-
+-#if 0
+-	if(timer_pending(&usb_dev->rwnx_hw->p2p_alive_timer) && usb_dev->rwnx_hw->is_p2p_alive == 1){
+-		printk("%s del timer rwnx_hw->p2p_alive_timer \r\n", __func__);
+-		rwnx_del_timer(&usb_dev->rwnx_hw->p2p_alive_timer);
+-	}
+-#endif
+-    aicwf_bus_deinit(usb_dev->dev);
+-    aicwf_usb_deinit(usb_dev);
+-
+-#ifdef CONFIG_GPIO_WAKEUP
+-	rwnx_unregister_hostwake_irq(usb_dev->dev);
+-#endif
+-
+-    kfree(usb_dev->bus_if);
+-    vfree(usb_dev->usb_tx_buf);
+-    vfree(usb_dev->usb_rx_buf);
+-    kfree(usb_dev);
+-	AICWFDBG(LOGINFO, "%s exit\r\n", __func__);
+-	up(&aicwf_deinit_sem);
+-	atomic_set(&aicwf_deinit_atomic, 1);
+-}
+-
++static int aicwf_usb_probe(struct usb_interface *intf, const struct usb_device_id *id)
++{
++    int ret = 0;
++    struct usb_device *usb = interface_to_usbdev(intf);
++    struct aicwf_bus *bus_if = NULL;
++    struct device *dev = NULL;
++    struct aicwf_rx_priv* rx_priv = NULL;
++    struct aic_usb_dev *usb_dev = NULL;
++    #ifdef CONFIG_USB_TX_AGGR
++    struct aicwf_tx_priv *tx_priv = NULL;
++    #endif
++
++    usb_dev = kzalloc(sizeof(struct aic_usb_dev), GFP_KERNEL);
++
++    AICWFDBG(LOGDEBUG, "%s usb_dev:%d usb_tx_buf:%d usb_rx_buf:%d\r\n", 
++        __func__, 
++        (int)sizeof(struct aic_usb_dev),
++        (int)sizeof(struct aicwf_usb_buf) * AICWF_USB_TX_URBS,
++        (int)sizeof(struct aicwf_usb_buf) * AICWF_USB_RX_URBS);
++
++
++    if (!usb_dev) {
++        AICWFDBG(LOGERROR, "%s usb_dev kzalloc fail\r\n", __func__);
++        return -ENOMEM;
++    }
++
++    usb_dev->usb_tx_buf = vmalloc(sizeof(struct aicwf_usb_buf) * AICWF_USB_TX_URBS);
++    usb_dev->usb_rx_buf = vmalloc(sizeof(struct aicwf_usb_buf) * AICWF_USB_RX_URBS);
++
++    if(!usb_dev->usb_tx_buf || !usb_dev->usb_rx_buf){
++        vfree(usb_dev->usb_tx_buf);
++        vfree(usb_dev->usb_rx_buf);
++        kfree(usb_dev);
++        AICWFDBG(LOGERROR, "%s usb_tx_buf or usb_rx_buf vmalloc fail\r\n", __func__);
++        return -ENOMEM;
++    }
++
++    memset(usb_dev->usb_tx_buf, 
++        0, 
++        (int)(sizeof(struct aicwf_usb_buf) * AICWF_USB_TX_URBS));
++
++    memset(usb_dev->usb_rx_buf, 
++        0, 
++        (int)(sizeof(struct aicwf_usb_buf) * AICWF_USB_RX_URBS));
++
++
++    usb_dev->udev = usb;
++    usb_dev->dev = &usb->dev;
++    usb_set_intfdata(intf, usb_dev);
++
++	ret = aicwf_usb_chipmatch(usb_dev, id->idVendor, id->idProduct);
++
++	if (ret < 0) {
++        AICWFDBG(LOGERROR, "%s pid:0x%04X vid:0x%04X unsupport\n", 
++			__func__, id->idVendor, id->idProduct);
++        goto out_free;
++    }
++
++    ret = aicwf_parse_usb(usb_dev, intf);
++    if (ret) {
++        AICWFDBG(LOGERROR, "aicwf_parse_usb err %d\n", ret);
++        goto out_free;
++    }
++
++    ret = aicwf_usb_init(usb_dev);
++    if (ret) {
++        AICWFDBG(LOGERROR, "aicwf_usb_init err %d\n", ret);
++        goto out_free;
++    }
++
++    bus_if = kzalloc(sizeof(struct aicwf_bus), GFP_ATOMIC);
++    if (!bus_if) {
++        ret = -ENOMEM;
++        goto out_free_usb;
++    }
++
++    dev = usb_dev->dev;
++    bus_if->dev = dev;
++    usb_dev->bus_if = bus_if;
++    bus_if->bus_priv.usb = usb_dev;
++    dev_set_drvdata(dev, bus_if);
++
++    bus_if->ops = &aicwf_usb_bus_ops;
++
++    rx_priv = aicwf_rx_init(usb_dev);
++    if(!rx_priv) {
++       AICWFDBG(LOGERROR, "rx init failed\n");
++        ret = -1;
++        goto out_free_bus;
++    }
++    usb_dev->rx_priv = rx_priv;
++
++#ifdef CONFIG_USB_TX_AGGR
++    tx_priv = aicwf_tx_init(usb_dev);
++    if(!tx_priv) {
++        usb_err("tx init fail\n");
++        ret = -ENOMEM;
++        goto out_free_bus;
++    }
++    usb_dev->tx_priv = tx_priv;
++    aicwf_frame_queue_init(&tx_priv->txq, 8, TXQLEN);
++    spin_lock_init(&tx_priv->txqlock);
++    spin_lock_init(&tx_priv->txdlock);
++#endif
++
++    ret = aicwf_bus_init(0, dev);
++    if (ret < 0) {
++        AICWFDBG(LOGERROR, "aicwf_bus_init err %d\n", ret);
++        goto out_free_bus_alloc;
++    }
++
++    ret = aicwf_bus_start(bus_if);
++    if (ret < 0) {
++        AICWFDBG(LOGERROR, "aicwf_bus_start err %d\n", ret);
++        goto out_free_bus;
++    }
++
++    ret = aicwf_rwnx_usb_platform_init(usb_dev);
++	if (ret < 0) {
++        AICWFDBG(LOGERROR, "aicwf_rwnx_usb_platform_init err %d\n", ret);
++        goto out_free_bus;
++    }
++    aicwf_hostif_ready();
++
++#ifdef CONFIG_GPIO_WAKEUP
++	rwnx_register_hostwake_irq(usb_dev->dev);
++#endif
++
++    return 0;
++
++out_free_bus:
++    aicwf_bus_deinit(dev);
++out_free_bus_alloc:
++    kfree(bus_if);
++out_free_usb:
++    aicwf_usb_deinit(usb_dev);
++out_free:
++    usb_err("failed with errno %d\n", ret);
++    vfree(usb_dev->usb_tx_buf);
++    vfree(usb_dev->usb_rx_buf);
++    kfree(usb_dev);
++    usb_set_intfdata(intf, NULL);
++    return ret;
++}
++
++static void aicwf_usb_disconnect(struct usb_interface *intf)
++{
++    struct aic_usb_dev *usb_dev =
++            (struct aic_usb_dev *) usb_get_intfdata(intf);
++    AICWFDBG(LOGINFO, "%s Enter\r\n", __func__);
++
++    if (!usb_dev){
++		AICWFDBG(LOGERROR, "%s usb_dev is null \r\n", __func__);
++        return;
++    }
++
++	if(!g_rwnx_plat || g_rwnx_plat->wait_disconnect_cb == false){
++		atomic_set(&aicwf_deinit_atomic, 0);
++		down(&aicwf_deinit_sem);
++	}
++
++#if 0
++	if(timer_pending(&usb_dev->rwnx_hw->p2p_alive_timer) && usb_dev->rwnx_hw->is_p2p_alive == 1){
++		printk("%s del timer rwnx_hw->p2p_alive_timer \r\n", __func__);
++		rwnx_del_timer(&usb_dev->rwnx_hw->p2p_alive_timer);
++	}
++#endif
++    aicwf_bus_deinit(usb_dev->dev);
++    aicwf_usb_deinit(usb_dev);
++
++#ifdef CONFIG_GPIO_WAKEUP
++	rwnx_unregister_hostwake_irq(usb_dev->dev);
++#endif
++
++    usb_set_intfdata(intf, NULL);
++    kfree(usb_dev->bus_if);
++    vfree(usb_dev->usb_tx_buf);
++    vfree(usb_dev->usb_rx_buf);
++    kfree(usb_dev);
++	AICWFDBG(LOGINFO, "%s exit\r\n", __func__);
++	up(&aicwf_deinit_sem);
++	atomic_set(&aicwf_deinit_atomic, 1);
++}
++
