@@ -1,0 +1,184 @@
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c b/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
+@@ -163,16 +163,14 @@
+ static bool aicwf_another_ptk(struct sk_buff *skb)
+ {
+-    u8 *data;
+     u16 aggr_len = 0;
+ 
++    /* The aggregate header contains a 16-bit length and a type byte. */
++    if (!skb->data || skb->len < 4)
+-    if(skb->data == NULL || skb->len == 0) {
+         return false;
++
++    aggr_len = skb->data[0] | (skb->data[1] << 8);
++    if (!aggr_len)
+-    }
+-    data = skb->data;
+-    aggr_len = (*skb->data | (*(skb->data + 1) << 8));
+-    if(aggr_len == 0) {
+         return false;
+-    }
+ 
+     return true;
+ }
+@@ -189,63 +189,91 @@
+ 
+     while (1) {
+         spin_lock_irqsave(&rx_priv->rxqlock, flags);
++        if (aicwf_is_framequeue_empty(&rx_priv->rxq)) {
++            spin_unlock_irqrestore(&rx_priv->rxqlock, flags);
+-        if(aicwf_is_framequeue_empty(&rx_priv->rxq)) {
+-            spin_unlock_irqrestore(&rx_priv->rxqlock,flags);
+             break;
+         }
+         skb = aicwf_frame_dequeue(&rx_priv->rxq);
++        spin_unlock_irqrestore(&rx_priv->rxqlock, flags);
++        if (!skb) {
+-        spin_unlock_irqrestore(&rx_priv->rxqlock,flags);
+-        if (skb == NULL) {
+             txrx_err("skb_error\r\n");
+             break;
+         }
++
++        while (aicwf_another_ptk(skb)) {
+-        while(aicwf_another_ptk(skb)) {
+             data = skb->data;
++            pkt_len = data[0] | (data[1] << 8);
++
++            if ((data[2] & USB_TYPE_CFG) != USB_TYPE_CFG) { // type: data
++                /* pkt_len excludes the fixed RX hardware header. */
++                if (skb->len < RX_HWHRD_LEN ||
++                    pkt_len > skb->len - RX_HWHRD_LEN) {
++                    txrx_err("invalid USB data frame length %u (remaining %u)\n",
++                             pkt_len, skb->len);
++                    break;
++                }
+-            pkt_len = (*skb->data | (*(skb->data + 1) << 8));
+ 
+-            if((skb->data[2] & USB_TYPE_CFG) != USB_TYPE_CFG) { // type : data
+                 aggr_len = pkt_len + RX_HWHRD_LEN;
++                adjust_len = roundup(aggr_len, RX_ALIGNMENT);
+ 
++                skb_inblock = __dev_alloc_skb(aggr_len + CCMP_OR_WEP_INFO, GFP_KERNEL);
++                if (!skb_inblock) {
+-                if (aggr_len & (RX_ALIGNMENT - 1))
+-                    adjust_len = roundup(aggr_len, RX_ALIGNMENT);
+-                else
+-                    adjust_len = aggr_len;
+-
+-                skb_inblock = __dev_alloc_skb(aggr_len + CCMP_OR_WEP_INFO, GFP_KERNEL);//8 is for ccmp mic or wep icv
+-                if(skb_inblock == NULL){
+                     txrx_err("no more space!\n");
+                     aicwf_dev_skb_free(skb);
+                     return -EBADE;
+                 }
+ 
+                 skb_put(skb_inblock, aggr_len);
+                 memcpy(skb_inblock->data, data, aggr_len);
++                if (adjust_len > skb->len) {
++                    txrx_err("invalid USB data alignment length\n");
++                    break;
++                }
+                 skb_pull(skb, adjust_len);
++            } else { // type: config
++                struct ipc_e2a_msg *msg;
++
++                /* Four-byte USB header precedes the IPC message. */
++                if (skb->len < 4 ||
++                    pkt_len < offsetof(struct ipc_e2a_msg, param) ||
++                    pkt_len > skb->len - 4) {
++                    txrx_err("invalid USB config frame length %u (remaining %u)\n",
++                             pkt_len, skb->len);
++                    break;
++                }
++
+-            }
+-            else { //  type : config
+                 aggr_len = pkt_len;
++                adjust_len = roundup(aggr_len, RX_ALIGNMENT);
++                if (adjust_len > skb->len - 4) {
++                    txrx_err("truncated USB config frame padding\n");
++                    break;
++                }
+ 
++                skb_inblock = __dev_alloc_skb(aggr_len + 4, GFP_KERNEL);
++                if (!skb_inblock) {
++                    txrx_err("no more space!\n");
++                    aicwf_dev_skb_free(skb);
++                    return -EBADE;
++                }
+-                if (aggr_len & (RX_ALIGNMENT - 1))
+-                    adjust_len = roundup(aggr_len, RX_ALIGNMENT);
+-                else
+-                    adjust_len = aggr_len;
+ 
++                skb_put(skb_inblock, aggr_len + 4);
++                memcpy(skb_inblock->data, data, aggr_len + 4);
++                msg = (struct ipc_e2a_msg *)(skb_inblock->data + 4);
++                if (msg->param_len > sizeof(msg->param) ||
++                    msg->param_len > pkt_len - offsetof(struct ipc_e2a_msg, param)) {
++                    txrx_err("invalid IPC parameter length %u (message %u)\n",
++                             msg->param_len, pkt_len);
++                } else if ((skb_inblock->data[2] & 0x7f) == USB_TYPE_CFG_CMD_RSP) {
++                    rwnx_rx_handle_msg(rx_priv->usbdev, msg);
+-               skb_inblock = __dev_alloc_skb(aggr_len+4, GFP_KERNEL);
+-               if(skb_inblock == NULL){
+-                   txrx_err("no more space!\n");
+-                   aicwf_dev_skb_free(skb);
+-                   return -EBADE;
+                 }
++                skb_pull(skb, adjust_len + 4);
++            }
+ 
++            dev_kfree_skb(skb_inblock);
++            skb_inblock = NULL;
+-                skb_put(skb_inblock, aggr_len+4);
+-                memcpy(skb_inblock->data, data, aggr_len+4);
+-                if((*(skb_inblock->data + 2) & 0x7f) == USB_TYPE_CFG_CMD_RSP)
+-                    rwnx_rx_handle_msg(rx_priv->usbdev, (struct ipc_e2a_msg *)(skb_inblock->data + 4));
+-                skb_pull(skb, adjust_len+4);
+-            }
+         }
+ 
++        dev_kfree_skb(skb_inblock);
+-		dev_kfree_skb(skb_inblock);
+         dev_kfree_skb(skb);
+         atomic_dec(&rx_priv->rx_cnt);
+     }
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
+@@ -716,9 +716,24 @@
+     struct cfg80211_bss *bss = NULL;
+     struct ieee80211_channel *chan;
++    struct scanu_result_ind *ind;
++    struct ieee80211_mgmt *mgmt;
++    u64 tsf;
++    u8 *ie;
++    size_t ielen;
++    u16 capability, beacon_interval;
++    u16 len;
++
++    /*
++     * Reject short IPC parameters and frames that cannot contain the fixed
++     * probe-response fields before deriving the IE length or dereferencing it.
++     */
++    if (msg->param_len < offsetof(struct scanu_result_ind, payload))
++        return 0;
++
++    ind = (struct scanu_result_ind *)msg->param;
++    if (ind->length < offsetof(struct ieee80211_mgmt, u.probe_resp.variable) ||
++        ind->length > msg->param_len - offsetof(struct scanu_result_ind, payload))
++        return 0;
++
++    mgmt = (struct ieee80211_mgmt *)ind->payload;
++    len = ind->length;
+-    struct scanu_result_ind *ind = (struct scanu_result_ind *)msg->param;
+-    struct ieee80211_mgmt *mgmt = (struct ieee80211_mgmt *)ind->payload;
+-	u64 tsf;
+-	u8 *ie;
+-	size_t ielen;
+-	u16 capability, beacon_interval;
+-	u16 len = ind->length;
