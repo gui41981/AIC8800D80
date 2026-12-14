@@ -1,0 +1,119 @@
+--- a/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
+@@ -255,45 +255,71 @@
+-#ifdef CONFIG_USE_FW_REQUEST
+-	const struct firmware *fw = NULL;
+-	u32 *dst = NULL;
+-	void *buffer=NULL;
+-	MD5_CTX md5;
+-	unsigned char decrypt[16];
+-	int size = 0;
+-	int ret = 0;
+-
+-	printk("%s: request firmware = %s \n", __func__ ,name);
+-
+-
+-	ret = request_firmware(&fw, name, NULL);
+-	
+-	if (ret < 0) {
+-		printk("Load %s fail\n", name);
+-		release_firmware(fw);
+-		return -1;
+-	}
+-	
+-	size = fw->size;
+-	dst = (u32 *)fw->data;
+-
+-	if (size <= 0) {
+-		printk("wrong size of firmware file\n");
+-		release_firmware(fw);
+-		return -1;
+-	}
+-
+-
+-	buffer = vmalloc(size);
+-	memset(buffer, 0, size);
+-	memcpy(buffer, dst, size);
+-	
+-	*fw_buf = buffer;
+-
+-	MD5Init(&md5);
+-	MD5Update(&md5, (unsigned char *)buffer, size);
+-	MD5Final(&md5, decrypt);
+-	printk(MD5PINRT, MD5(decrypt));
+-	
+-	release_firmware(fw);
+-	
+-	return size;
+-
++#ifdef CONFIG_USE_FW_REQUEST
++	const struct firmware *fw = NULL;
++	struct aicwf_bus *bus_if = dev_get_drvdata(device);
++	struct aic_usb_dev *usb_dev = bus_if ? bus_if->bus_priv.usb : NULL;
++	const char *chip_dir = NULL;
++	const char *fw_base = aic_default_fw_path;
++	char fw_name[FW_PATH_MAX];
++	void *buffer = NULL;
++	MD5_CTX md5;
++	unsigned char decrypt[16];
++	int size = 0;
++	int len;
++	int ret;
++
++	if (strlen(aic_fw_path) > 0) {
++		if (strncmp(aic_fw_path, "/lib/firmware/", 14) != 0) {
++			printk("%s: aic_fw_path must be below /lib/firmware with CONFIG_USE_FW_REQUEST\n", __func__);
++			return -EINVAL;
++		}
++		len = snprintf(fw_name, sizeof(fw_name), "%s/%s", aic_fw_path + 14, name);
++	} else {
++		if (!usb_dev)
++			return -ENODEV;
++		switch (usb_dev->chipid) {
++		case PRODUCT_ID_AIC8800:
++			chip_dir = "aic8800";
++			break;
++		case PRODUCT_ID_AIC8800D80:
++			chip_dir = "aic8800D80";
++			break;
++		case PRODUCT_ID_AIC8800D80X2:
++			chip_dir = "aic8800D80X2";
++			break;
++		default:
++			printk("%s: unknown chipid %d\n", __func__, usb_dev->chipid);
++			return -ENODEV;
++		}
++		if (strncmp(fw_base, "/lib/firmware/", 14) != 0)
++			return -EINVAL;
++		fw_base += 14;
++		len = snprintf(fw_name, sizeof(fw_name), "%s/%s/%s", fw_base, chip_dir, name);
++	}
++	if (len < 0 || len >= sizeof(fw_name))
++		return -ENAMETOOLONG;
++
++	printk("%s: request firmware = %s\n", __func__, fw_name);
++	ret = request_firmware(&fw, fw_name, device);
++	if (ret < 0) {
++		printk("%s: request_firmware(%s) failed: %d\n", __func__, fw_name, ret);
++		return ret;
++	}
++	size = fw->size;
++	if (size <= 0) {
++		release_firmware(fw);
++		return -EINVAL;
++	}
++	buffer = vmalloc(size);
++	if (!buffer) {
++		release_firmware(fw);
++		return -ENOMEM;
++	}
++	memcpy(buffer, fw->data, size);
++	*fw_buf = buffer;
++	release_firmware(fw);
++
++	MD5Init(&md5);
++	MD5Update(&md5, (unsigned char *)buffer, size);
++	MD5Final(&md5, decrypt);
++	printk(MD5PINRT, MD5(decrypt));
++
++	return size;
