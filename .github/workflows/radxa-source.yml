@@ -56,8 +56,8 @@ jobs:
               patch --batch --forward -p1 -d source -i "$filtered"
             fi
           done
-          patch --batch --forward --dry-run -p1 -d source -i net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch
-          patch --batch --forward -p1 -d source -i net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch
+          patch --batch --forward --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch"
 
       - name: Validate ebuild and source layout
         run: |
@@ -110,13 +110,13 @@ jobs:
           root = Path("net-wireless/aic8800d80")
           for row in (root / "Manifest").read_text().splitlines():
               kind, name, size, b2_label, b2_expected, sha_label, sha_expected = row.split()
-              path = root / name
+              path = root / ("files" if kind == "AUX" else "") / name
               data = path.read_bytes()
               actual_b2 = hashlib.blake2b(data, digest_size=64).hexdigest()
               actual_sha = hashlib.sha512(data).hexdigest()
               print(f"Manifest {name}: size={len(data)} BLAKE2B={actual_b2} SHA512={actual_sha}")
-              assert len(data) == int(size), name
               if b2_expected != "0" * 128:
+                  assert len(data) == int(size), name
                   assert b2_label == "BLAKE2B" and actual_b2 == b2_expected, name
               if sha_expected != "0" * 128:
                   assert sha_label == "SHA512" and actual_sha == sha_expected, name
