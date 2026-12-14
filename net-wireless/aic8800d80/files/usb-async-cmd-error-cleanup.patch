@@ -1,0 +1,12 @@
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+@@ -493,8 +493,10 @@
+         cmd->flags |= RWNX_CMD_FLAG_NONBLOCK;
+         ret = cmd_mgr_queue_force_defer(rwnx_hw->cmd_mgr, cmd);
+-        if (ret)
++        if (ret) {
+             kfree(msg);
++            rwnx_cmd_free(cmd);
++        }
+ #endif
+     }

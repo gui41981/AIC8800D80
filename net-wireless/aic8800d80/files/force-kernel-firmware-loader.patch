@@ -1,0 +1,5 @@
+--- a/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
++++ b/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
+@@ -42 +42 @@
+-ccflags-$(CONFIG_USE_FW_REQUEST) += -DCONFIG_USE_FW_REQUEST
++ccflags-y += -DCONFIG_USE_FW_REQUEST

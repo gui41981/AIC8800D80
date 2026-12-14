@@ -1,0 +1,50 @@
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.h b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.h
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.h
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.h
+@@ -9,6 +9,7 @@
+ #define _AICWF_USB_H_
+
+ #include <linux/usb.h>
++#include <linux/mutex.h>
+ #include "rwnx_cmds.h"
+
+ #ifdef AICWF_USB_SUPPORT
+@@ -173,6 +174,7 @@
+
+     int msg_finished;
+     wait_queue_head_t msg_wait;
++    struct mutex cmd_tx_lock;
+     ulong msg_busy;
+     struct urb *msg_out_urb;
+     #ifdef CONFIG_USB_NO_TRANS_DMA_MAP
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
+@@ -2025,6 +2025,7 @@ static int aicwf_usb_init(struct aic_usb_dev *usb_dev)
+     usb_dev->tbusy = false;
+     usb_dev->state = USB_DOWN_ST;
+
+     init_waitqueue_head(&usb_dev->msg_wait);
++    mutex_init(&usb_dev->cmd_tx_lock);
+     init_usb_anchor(&usb_dev->rx_submitted);
+ #ifdef CONFIG_USB_MSG_IN_EP
+ 	if(usb_dev->msg_in_pipe){
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+@@ -576,6 +576,7 @@ void aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len)
+         return;
+     }
+ 	bus = usbdev->bus_if;
++    mutex_lock(&usbdev->cmd_tx_lock);
+ #endif
+     buffer = bus->cmd_buf;
+
+@@ -600,4 +601,7 @@ void aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len)
+     memcpy(&buffer[index], (u8 *)msg->param, msg->param_len);
+
+     aicwf_bus_txmsg(bus, buffer, len + 8);
++#ifndef AICWF_SDIO_SUPPORT
++    mutex_unlock(&usbdev->cmd_tx_lock);
++#endif
+ }
