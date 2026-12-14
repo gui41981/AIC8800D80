@@ -3,7 +3,7 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
-@@ -82,114 +82,133 @@
+@@ -82,114 +82,118 @@
 -int aicwf_bus_init(uint bus_hdrlen, struct device *dev)
 -{
 -    int ret = 0;
@@ -128,21 +128,6 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 +        return -1;
 +    }
 +    bus_if = dev_get_drvdata(dev);
-+#ifdef AICWF_USB_SUPPORT
-+#ifdef CONFIG_RX_TASKLET//AIDEN tasklet
-+	AICWFDBG(LOGINFO, "%s use tasklet for rx \r\n", __func__);
-+	tasklet_init(&((bus_if->bus_priv.usb)->recv_tasklet),
-+		(void(*)(unsigned long))aicwf_tasklet_rxframes,
-+		(unsigned long)(bus_if->bus_priv.usb)->rx_priv);
-+#endif
-+
-+#ifdef CONFIG_TX_TASKLET//AIDEN tasklet
-+	AICWFDBG(LOGINFO, "%s use tasklet for tx \r\n", __func__);
-+	tasklet_init(&((bus_if->bus_priv.usb)->xmit_tasklet),
-+		(void(*)(unsigned long))aicwf_tasklet_tx_process,
-+		(unsigned long)(bus_if->bus_priv.usb));
-+#endif
-+#endif
 +    #if defined CONFIG_USB_SUPPORT && defined CONFIG_USB_NO_TRANS_DMA_MAP
 +    #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 35))
 +    bus_if->cmd_buf = usb_alloc_coherent(bus_if->bus_priv.usb->udev, CMD_BUF_MAX, (in_interrupt() ? GFP_ATOMIC : GFP_KERNEL), &bus_if->bus_priv.usb->cmd_dma_trans_addr);
@@ -253,7 +238,7 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 +
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
-@@ -2405,189 +2405,184 @@
+@@ -2405,189 +2405,196 @@
 -static int aicwf_usb_probe(struct usb_interface *intf, const struct usb_device_id *id)
 -{
 -    int ret = 0;
@@ -530,10 +515,21 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 +    rx_priv = aicwf_rx_init(usb_dev);
 +    if(!rx_priv) {
 +       AICWFDBG(LOGERROR, "rx init failed\n");
-+        ret = -1;
-+        goto out_free_bus;
++        ret = -ENOMEM;
++        goto out_free_bus_alloc;
 +    }
 +    usb_dev->rx_priv = rx_priv;
++
++#ifdef CONFIG_RX_TASKLET
++    tasklet_init(&usb_dev->recv_tasklet,
++        (void(*)(unsigned long))aicwf_tasklet_rxframes,
++        (unsigned long)rx_priv);
++#endif
++#ifdef CONFIG_TX_TASKLET
++    tasklet_init(&usb_dev->xmit_tasklet,
++        (void(*)(unsigned long))aicwf_tasklet_tx_process,
++        (unsigned long)usb_dev);
++#endif
 +
 +#ifdef CONFIG_USB_TX_AGGR
 +    tx_priv = aicwf_tx_init(usb_dev);
@@ -577,6 +573,7 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 +    aicwf_bus_deinit(dev);
 +out_free_bus_alloc:
 +    kfree(bus_if);
++    goto out_free_usb;
 +out_free_usb:
 +    aicwf_usb_deinit(usb_dev);
 +out_free:
