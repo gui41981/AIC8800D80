@@ -572,6 +572,7 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 +out_free_bus:
 +    aicwf_bus_deinit(dev);
 +out_free_bus_alloc:
++    dev_set_drvdata(dev, NULL);
 +    kfree(bus_if);
 +    goto out_free_usb;
 +out_free_usb:
@@ -615,6 +616,7 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 +#endif
 +
 +    usb_set_intfdata(intf, NULL);
++    dev_set_drvdata(usb_dev->dev, NULL);
 +    kfree(usb_dev->bus_if);
 +    vfree(usb_dev->usb_tx_buf);
 +    vfree(usb_dev->usb_rx_buf);
