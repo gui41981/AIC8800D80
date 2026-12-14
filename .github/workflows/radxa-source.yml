@@ -115,10 +115,8 @@ jobs:
               actual_b2 = hashlib.blake2b(data, digest_size=64).hexdigest()
               actual_sha = hashlib.sha512(data).hexdigest()
               print(f"Manifest {name}: size={len(data)} BLAKE2B={actual_b2} SHA512={actual_sha}")
-              if b2_expected != "0" * 128:
-                  assert len(data) == int(size), name
-                  assert b2_label == "BLAKE2B" and actual_b2 == b2_expected, name
-              if sha_expected != "0" * 128:
-                  assert sha_label == "SHA512" and actual_sha == sha_expected, name
+              assert len(data) == int(size), name
+              assert b2_label == "BLAKE2B" and actual_b2 == b2_expected, name
+              assert sha_label == "SHA512" and actual_sha == sha_expected, name
           print("Manifest verified")
           PY
