@@ -101,6 +101,7 @@ jobs:
           candidates = [
               *(("EBUILD", path.name, path) for path in root.glob("*.ebuild")),
               *(("AUX", path.name, path) for path in (root / "files").glob("*.patch")),
+              *(("AUX", path.name, path) for path in (root / "files").glob("*.py")),
           ]
           for kind, name, path in candidates:
               if (kind, name) in manifest:
