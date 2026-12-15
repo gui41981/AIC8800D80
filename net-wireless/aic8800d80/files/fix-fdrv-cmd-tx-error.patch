@@ -4,7 +4,7 @@
      bool defer_push = false;
      u8_l empty = 0;
 +    int tx_ret;
-@@ -296,11 +297,24 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+@@ -296,12 +297,25 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
      if (!defer_push) {
  		spin_unlock_bh(&cmd_mgr->lock);
  		AICWFDBG(LOGTRACE, "queue:id=%x, param_len=%u\n",cmd->a2e_msg->id, cmd->a2e_msg->param_len);
@@ -58,7 +58,7 @@
  #endif
              kfree(next->a2e_msg);
 +            if (tx_ret && (next->flags & RWNX_CMD_FLAG_NONBLOCK))
-+                printk(KERN_ERR "aic8800: nonblocking command TX failed: %d\\n", tx_ret);
++                printk(KERN_ERR "aic8800: nonblocking command TX failed: %d\n", tx_ret);
 +            if (tx_ret && !(next->flags & RWNX_CMD_FLAG_NONBLOCK)) {
 +                next->result = tx_ret;
 +                next->flags |= RWNX_CMD_FLAG_DONE;
