@@ -1,0 +1,99 @@
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+@@ -399,12 +399,12 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
+ #ifdef AICWF_USB_SUPPORT
+     if (rwnx_hw->usbdev->state == USB_DOWN_ST) {
+         rwnx_msg_free(rwnx_hw, msg_params);
+ 		AICWFDBG(LOGERROR, "%s bus is down\n", __func__);
+-        return 0;
++        return -EIO;
+     }
+ #endif
+ #ifdef AICWF_SDIO_SUPPORT
+     if(rwnx_hw->sdiodev->bus_if->state == BUS_DOWN_ST) {
+         rwnx_msg_free(rwnx_hw, msg_params);
+         sdio_err("bus is down\n");
+-        return 0;
++        return -EIO;
+     }
+ #endif
+@@ -483,9 +483,12 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
+ #endif
+     }
+ 
+-    if(!reqcfm || ret)
++    if (!reqcfm || ret)
+         rwnx_cmd_free(cmd);//kfree(cmd);
+ 
++    /* A rejected command was never queued; release its message as well. */
++    if (reqcfm && ret)
++        rwnx_msg_free(rwnx_hw, msg_params);
++
+     return ret;//0;
+ }
+@@ -4140,7 +4143,8 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+                 */
+ 
+                 if (add_if_cfm.status != 0) {
+-                    return -EIO;
++                    err = -EIO;
++                    goto error;
+                 }
+ 
+                 /* Save the index retrieved from LMAC */
+@@ -4179,8 +4183,10 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+         ie_req = rwnx_msg_zalloc(SCANU_VENDOR_IE_REQ, TASK_SCANU, DRV_TASK_ID,
+                               sizeof(struct scanu_vendor_ie_req));
+-        if (!ie_req)
+-            return -ENOMEM;
++        if (!ie_req) {
++            err = -ENOMEM;
++            goto error;
++        }
+ 
+         ie_req->add_ie_len = param->ie_len;
+         ie_req->vif_idx = rwnx_vif->vif_index;
+@@ -4191,8 +4197,10 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+         req->add_ie_len = 0;
+         req->add_ies = 0;
+ 
+-        if ((err = rwnx_send_msg(rwnx_hw, ie_req, 1, SCANU_VENDOR_IE_CFM, NULL)))
++        err = rwnx_send_msg(rwnx_hw, ie_req, 1, SCANU_VENDOR_IE_CFM, NULL);
++        ie_req = NULL; /* rwnx_send_msg consumes the message on every path. */
++        if (err)
+             goto error;
+         #endif
+         }
+@@ -4213,14 +4221,20 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+     }
+ 
+     /* Send the SCANU_START_REQ message to LMAC FW */
+-    return rwnx_send_msg(rwnx_hw, req, 1,  SCANU_START_CFM_ADDTIONAL, NULL);
++    err = rwnx_send_msg(rwnx_hw, req, 1, SCANU_START_CFM_ADDTIONAL, NULL);
++    req = NULL; /* rwnx_send_msg consumes the message on every path. */
++    if (!err)
++        return 0;
+ error:
+     if (req != NULL)
+         rwnx_msg_free(rwnx_hw, req);
+     if (ie_req != NULL)
+         rwnx_msg_free(rwnx_hw, ie_req);
+-    return -ENOMEM;
++    rwnx_hw->scanning = 0;
++    return err;
+ }
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
+@@ -2931,8 +2931,10 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
+ 
+     rwnx_hw->scan_request = request;
+     if ((error = rwnx_send_scanu_req(rwnx_hw, rwnx_vif, request)))
++    {
++        rwnx_hw->scan_request = NULL;
+         return error;
++    }
+ 
+     return 0;
+ }
