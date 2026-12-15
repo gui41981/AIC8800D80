@@ -137,7 +137,41 @@ eapply "${FILESDIR}/usb-async-cmd-workqueue.patch"
     eapply "${FILESDIR}/usb-async-cmd-error-cleanup.patch"
 eapply "${FILESDIR}/usb-async-cmd-serialize.patch"
     eapply "${FILESDIR}/usb-cmd-tx-mutex.patch"
-    eapply "${FILESDIR}/usb-fdrv-tx-status.patch"
+    # FDRV USB command transport: retain the completion status and return
+    # the transport error to the command manager. Match source statements,
+    # not line numbers, so preceding kernel patches cannot shift these edits.
+    local fdrv_usb="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c"
+    local fdrv_usb_h="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.h"
+    local fdrv_cmds="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c"
+    local fdrv_cmds_h="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.h"
+
+    grep -Fq 'int msg_finished;' "${fdrv_usb_h}" || die "Unexpected FDRV USB device layout"
+    grep -Fq 'struct mutex cmd_tx_lock;' "${fdrv_usb_h}" || die "FDRV command TX mutex missing"
+    grep -Fq 'usb_dev->msg_finished = true;' "${fdrv_usb}" || die "Unexpected FDRV USB completion callback"
+    grep -Fq 'usb_dev->msg_finished = false;' "${fdrv_usb}" || die "Unexpected FDRV USB TX submission"
+    grep -Fq 'usb_dev->msg_finished, msecs_to_jiffies(CMD_TX_TIMEOUT)' "${fdrv_usb}" || die "Unexpected FDRV USB completion wait"
+    grep -Fq 'void aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len)' "${fdrv_cmds}" || die "Unexpected FDRV command TX function"
+    grep -Fq 'void aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len);' "${fdrv_cmds_h}" || die "Unexpected FDRV command TX prototype"
+    grep -Fq 'aicwf_bus_txmsg(bus, buffer, len + 8);' "${fdrv_cmds}" || die "Unexpected FDRV bus TX call"
+
+    sed -i '/int msg_finished;/a\    int msg_status;' "${fdrv_usb_h}"
+    sed -i \
+        -e 's/usb_dev->msg_finished = true;/WRITE_ONCE(usb_dev->msg_status, urb->status);\n    WRITE_ONCE(usb_dev->msg_finished, true);/' \
+        -e 's/usb_dev->msg_finished = false;/WRITE_ONCE(usb_dev->msg_status, 0);\n    WRITE_ONCE(usb_dev->msg_finished, false);/' \
+        -e 's/        usb_dev->msg_finished, msecs_to_jiffies(CMD_TX_TIMEOUT));/        READ_ONCE(usb_dev->msg_finished), msecs_to_jiffies(CMD_TX_TIMEOUT));/' \
+        -e '/    if (usb_dev->msg_finished == false) {/,/^    }/c\    ret = READ_ONCE(usb_dev->msg_status);\n    if (ret)\n        goto exit;\n    ret = 0;' \
+        "${fdrv_usb}"
+
+    sed -i \
+        -e 's/^void aicwf_set_cmd_tx(/int aicwf_set_cmd_tx(/' \
+        -e 's/^void aicwf_set_cmd_tx(/int aicwf_set_cmd_tx(/' \
+        -e '/^int aicwf_set_cmd_tx/,/^}/ s/^    u16 index = 0;/    u16 index = 0;\n    int ret;/' \
+        -e '/^int aicwf_set_cmd_tx/,/^}/ s/^        return;$/        return -EIO;/' \
+        -e '/^int aicwf_set_cmd_tx/,/^}/ s/^    aicwf_bus_txmsg(bus, buffer, len + 8);/    ret = aicwf_bus_txmsg(bus, buffer, len + 8);/' \
+        -e '/^int aicwf_set_cmd_tx/,/^}/ s/^}$/    return ret;\n}/' \
+        "${fdrv_cmds}"
+    sed -i 's/^void aicwf_set_cmd_tx(/int aicwf_set_cmd_tx(/' "${fdrv_cmds_h}"
+
     eapply "${FILESDIR}/fix-usb-rx-scan-bounds.patch"
     eapply "${FILESDIR}/fix-scan-command-ownership.patch"
     eapply_user
