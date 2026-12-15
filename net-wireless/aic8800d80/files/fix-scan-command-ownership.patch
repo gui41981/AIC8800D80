@@ -1,7 +1,7 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
-@@ -399,12 +399,12 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
+@@ -399,14 +399,14 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
  #ifdef AICWF_USB_SUPPORT
      if (rwnx_hw->usbdev->state == USB_DOWN_ST) {
          rwnx_msg_free(rwnx_hw, msg_params);
@@ -18,7 +18,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
 +        return -EIO;
      }
  #endif
-@@ -483,9 +483,12 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
+@@ -483,8 +483,11 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
  #endif
      }
  
@@ -42,7 +42,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
                  }
  
                  /* Save the index retrieved from LMAC */
-@@ -4179,8 +4183,10 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+@@ -4179,7 +4183,9 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
          ie_req = rwnx_msg_zalloc(SCANU_VENDOR_IE_REQ, TASK_SCANU, DRV_TASK_ID,
                                sizeof(struct scanu_vendor_ie_req));
 -        if (!ie_req)
@@ -54,7 +54,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
  
          ie_req->add_ie_len = param->ie_len;
          ie_req->vif_idx = rwnx_vif->vif_index;
-@@ -4191,8 +4197,10 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+@@ -4191,7 +4197,9 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
          req->add_ie_len = 0;
          req->add_ies = 0;
  
@@ -65,7 +65,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
              goto error;
          #endif
          }
-@@ -4213,14 +4221,20 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+@@ -4213,11 +4221,15 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
      }
  
      /* Send the SCANU_START_REQ message to LMAC FW */
@@ -86,7 +86,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
-@@ -2931,8 +2931,10 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
+@@ -2931,7 +2931,10 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
  
      rwnx_hw->scan_request = request;
      if ((error = rwnx_send_scanu_req(rwnx_hw, rwnx_vif, request)))
