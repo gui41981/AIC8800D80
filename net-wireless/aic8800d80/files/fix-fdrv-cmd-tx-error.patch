@@ -1,0 +1,52 @@
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+@@ -205,6 +205,7 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+     bool defer_push = false;
+     u8_l empty = 0;
++    int tx_ret;
+@@ -302,11 +303,27 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+ #ifdef AICWF_SDIO_SUPPORT
+-        aicwf_set_cmd_tx((void *)(sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
++        tx_ret = aicwf_set_cmd_tx((void *)(sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
+ #else
+-        aicwf_set_cmd_tx((void *)(usbdev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
++        tx_ret = aicwf_set_cmd_tx((void *)(usbdev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
+ #endif
+         //rwnx_ipc_msg_push(rwnx_hw, cmd, RWNX_CMD_A2EMSG_LEN(cmd->a2e_msg));
+ 
+ 		kfree(cmd->a2e_msg);
++        if (tx_ret) {
++            spin_lock_bh(&cmd_mgr->lock);
++            cmd->result = tx_ret;
++            cmd->flags |= RWNX_CMD_FLAG_DONE;
++            list_del(&cmd->list);
++            cmd_mgr->queue_sz--;
++            if (cmd_mgr->queue_sz == 0)
++                rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);
++            spin_unlock_bh(&cmd_mgr->lock);
++            rwnx_cmd_free(cmd);
++            if (!list_empty(&cmd_mgr->cmds) && usbdev->state == USB_UP_ST)
++                WAKE_CMD_WORK(cmd_mgr);
++            return tx_ret;
++        }
+@@ -355,6 +372,7 @@ void cmd_mgr_task_process(struct work_struct *work)
+     struct rwnx_cmd *cur, *next = NULL;
+     unsigned long tout;
++    int tx_ret;
+@@ -382,11 +400,15 @@ void cmd_mgr_task_process(struct work_struct *work)
+ #ifdef AICWF_SDIO_SUPPORT
+-            aicwf_set_cmd_tx((void *)(sdiodev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
++            tx_ret = aicwf_set_cmd_tx((void *)(sdiodev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
+ #else
+-            aicwf_set_cmd_tx((void *)(usbdev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
++            tx_ret = aicwf_set_cmd_tx((void *)(usbdev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
+ #endif
+             kfree(next->a2e_msg);
++            if (tx_ret && !(next->flags & RWNX_CMD_FLAG_NONBLOCK)) {
++                spin_lock_bh(&cmd_mgr->lock);
++                next->result = tx_ret;
++                next->flags |= RWNX_CMD_FLAG_DONE;
++                complete(&next->complete);
++                spin_unlock_bh(&cmd_mgr->lock);
++            }
+             if (next->flags & RWNX_CMD_FLAG_NONBLOCK) {
