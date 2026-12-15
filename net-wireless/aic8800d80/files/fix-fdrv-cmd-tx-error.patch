@@ -4,7 +4,7 @@
      bool defer_push = false;
      u8_l empty = 0;
 +    int tx_ret;
-@@ -302,8 +303,22 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+@@ -302,8 +303,21 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
  #ifdef AICWF_SDIO_SUPPORT
 -        aicwf_set_cmd_tx((void *)(sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
 +        tx_ret = aicwf_set_cmd_tx((void *)(sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
@@ -33,7 +33,7 @@
      struct rwnx_cmd *cur, *next = NULL;
      unsigned long tout;
 +    int tx_ret;
-@@ -382,6 +400,13 @@ void cmd_mgr_task_process(struct work_struct *work)
+@@ -382,6 +400,15 @@ void cmd_mgr_task_process(struct work_struct *work)
  #ifdef AICWF_SDIO_SUPPORT
 -            aicwf_set_cmd_tx((void *)(sdiodev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
 +            tx_ret = aicwf_set_cmd_tx((void *)(sdiodev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
@@ -42,6 +42,8 @@
 +            tx_ret = aicwf_set_cmd_tx((void *)(usbdev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
  #endif
              kfree(next->a2e_msg);
++            if (tx_ret && (next->flags & RWNX_CMD_FLAG_NONBLOCK))
++                printk(KERN_ERR "aic8800: nonblocking command TX failed: %d\\n", tx_ret);
 +            if (tx_ret && !(next->flags & RWNX_CMD_FLAG_NONBLOCK)) {
 +                spin_lock_bh(&cmd_mgr->lock);
 +                next->result = tx_ret;
