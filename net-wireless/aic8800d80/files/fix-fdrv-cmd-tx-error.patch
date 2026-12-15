@@ -36,7 +36,7 @@
      struct rwnx_cmd *cur, *next = NULL;
      unsigned long tout;
 +    int tx_ret;
-@@ -372,18 +386,26 @@ void cmd_mgr_task_process(struct work_struct *work)
+@@ -372,18 +386,25 @@ void cmd_mgr_task_process(struct work_struct *work)
          if (next) {
   	    #ifdef AICWF_SDIO_SUPPORT
              struct aic_sdio_dev *sdiodev = container_of(cmd_mgr, struct aic_sdio_dev, cmd_mgr);
