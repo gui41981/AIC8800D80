@@ -18,7 +18,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
 +        return -EIO;
      }
  #endif
-@@ -483,8 +483,11 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
+@@ -483,8 +483,12 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
  #endif
      }
 
