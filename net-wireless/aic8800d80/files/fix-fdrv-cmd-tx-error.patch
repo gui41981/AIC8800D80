@@ -8,7 +8,7 @@
      if (!defer_push) {
  		spin_unlock_bh(&cmd_mgr->lock);
  		AICWFDBG(LOGTRACE, "queue:id=%x, param_len=%u\n",cmd->a2e_msg->id, cmd->a2e_msg->param_len);
-
+ 
          #ifdef AICWF_SDIO_SUPPORT
 -        aicwf_set_cmd_tx((void *)(sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
 +        tx_ret = aicwf_set_cmd_tx((void *)(sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
@@ -17,7 +17,7 @@
 +        tx_ret = aicwf_set_cmd_tx((void *)(usbdev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
          #endif
          //rwnx_ipc_msg_push(rwnx_hw, cmd, RWNX_CMD_A2EMSG_LEN(cmd->a2e_msg));
-
+ 
  		kfree(cmd->a2e_msg);
 +        if (tx_ret) {
 +            spin_lock_bh(&cmd_mgr->lock);
@@ -46,7 +46,7 @@
  	    #endif
              if (!(next->flags & RWNX_CMD_FLAG_NONBLOCK))
                  next->flags &= ~RWNX_CMD_FLAG_WAIT_PUSH;
-
+ 
              //printk("cmd_process, cmd->id=%d, tkn=%d\r\n",next->reqid, next->tkn);
              //rwnx_ipc_msg_push(rwnx_hw, next, RWNX_CMD_A2EMSG_LEN(next->a2e_msg));
  #ifdef AICWF_SDIO_SUPPORT
@@ -66,3 +66,4 @@
 +            }
  
              if (next->flags & RWNX_CMD_FLAG_NONBLOCK) {
+ 
