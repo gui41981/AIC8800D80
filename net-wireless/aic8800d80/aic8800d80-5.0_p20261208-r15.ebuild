@@ -137,8 +137,8 @@ eapply "${FILESDIR}/usb-async-cmd-workqueue.patch"
     eapply "${FILESDIR}/usb-async-cmd-error-cleanup.patch"
 eapply "${FILESDIR}/usb-async-cmd-serialize.patch"
     eapply "${FILESDIR}/usb-cmd-tx-mutex.patch"
-    # FDRV USB command transport: retain the completion status and return
-    # the transport error to the command manager. Match source statements,
+    # FDRV USB command transport: retain the completion status and expose
+    # the transport result to callers. Match source statements,
     # not line numbers, so preceding kernel patches cannot shift these edits.
     local fdrv_usb="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c"
     local fdrv_usb_h="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.h"
