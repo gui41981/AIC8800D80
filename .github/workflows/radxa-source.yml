@@ -119,6 +119,33 @@ jobs:
           test -x source/src/tools/aicrf_test/bt_test
           file source/src/tools/aicrf_test/wifi_test source/src/tools/aicrf_test/bt_test
 
+      - name: Report missing Manifest entries
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          root = Path("net-wireless/aic8800d80")
+          manifest = {
+              (fields[0], fields[1])
+              for line in (root / "Manifest").read_text().splitlines()
+              if (fields := line.split())
+          }
+          candidates = [
+              *(("EBUILD", path.name, path) for path in root.glob("*.ebuild")),
+              *(("AUX", path.name, path) for path in (root / "files").glob("*.patch")),
+          ]
+          for kind, name, path in candidates:
+              if (kind, name) in manifest:
+                  continue
+              data = path.read_bytes()
+              print(
+                  f"{kind} {name} {len(data)} BLAKE2B "
+                  f"{hashlib.blake2b(data, digest_size=64).hexdigest()} SHA512 "
+                  f"{hashlib.sha512(data).hexdigest()}"
+              )
+          PY
+
       - name: Verify Manifest digests
         run: |
           python3 - <<'PY'
