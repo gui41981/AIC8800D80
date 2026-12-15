@@ -23,6 +23,8 @@ jobs:
       - name: Normalize vendor CRLF source and apply selected upstream USB hunks
         run: |
           sed -i 's/\r$//' source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
+          patch --batch --forward --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/use-kernel-firmware-loader.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/use-kernel-firmware-loader.patch"
           for patch in \
             usb-async-cmd-workqueue.patch \
             usb-async-cmd-error-cleanup.patch \
