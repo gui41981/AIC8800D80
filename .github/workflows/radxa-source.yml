@@ -22,6 +22,14 @@ jobs:
 
       - name: Reproduce ebuild USB patch sequence and validate scan ownership
         run: |
+          sed -i 's/\r$//' source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c")
+          data = path.read_bytes()
+          path.write_bytes(data.replace(b"\r\n", b"\n").replace(b"\r", b"\n"))
+          assert b"\r" not in path.read_bytes()
+          PY
           for patch in \
             fix-usb-firmware-path.patch \
             fix-usb-build.patch \
