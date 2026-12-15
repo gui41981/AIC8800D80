@@ -1,6 +1,6 @@
 --- a/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
-@@ -255,45 +255,71 @@
+@@ -255,44 +255,71 @@
 -#ifdef CONFIG_USE_FW_REQUEST
 -	const struct firmware *fw = NULL;
 -	u32 *dst = NULL;
@@ -45,7 +45,6 @@
 -	release_firmware(fw);
 -	
 -	return size;
--
 +#ifdef CONFIG_USE_FW_REQUEST
 +	const struct firmware *fw = NULL;
 +	struct aicwf_bus *bus_if = dev_get_drvdata(device);
