@@ -20,23 +20,59 @@ jobs:
           git -C source fetch --depth 1 origin 09e8436256e4797706a4b87d30f54ec0ace2a8dd
           git -C source checkout --detach FETCH_HEAD
 
-      - name: Normalize vendor CRLF source and apply selected upstream USB hunks
+      - name: Reproduce ebuild USB patch sequence and validate scan ownership
         run: |
-          sed -i 's/\r$//' source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
-          patch --batch --forward --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/use-kernel-firmware-loader.patch"
+          sed -i 's/\\r$//' source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/use-kernel-firmware-loader.patch"
-          for patch in \
-            usb-async-cmd-workqueue.patch \
-            usb-async-cmd-error-cleanup.patch \
-            usb-async-cmd-serialize.patch \
-            usb-cmd-tx-mutex.patch
+
+          for patch in \\
+            fix-usb-firmware-path.patch \\
+            fix-usb-build.patch \\
+            fix-aic_btusb-use-bluez-by-default.patch \\
+            fix-build-on-low-memory-devices.patch \\
+            fix-linux-6.1-build.patch \\
+            fix-linux-6.12-build.patch \\
+            fix-linux-6.14-build.patch \\
+            fix-linux-6.17-build.patch \\
+            fix-linux-6.19-build.patch \\
+            fix-linux-7.1-build.patch \\
+            fix-linux-7.2-build.patch \\
+            fix-linux-7.3-build.patch \\
+            fix-sprintf-fw-path-overlap.patch
           do
-            patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/$patch"
+            filtered="$RUNNER_TEMP/$patch.usb"
+            awk '
+              /^diff --git / {
+                path = $3
+                sub(/^a\\//, "", path)
+                keep = (path ~ /(^|\\/)src\\/USB\\//)
+              }
+              /^Index: / {
+                path = substr($0, 8)
+                keep = (path ~ /(^|\\/)src\\/USB\\//)
+              }
+              keep { print }
+            ' "source/debian/patches/$patch" > "$filtered"
+            if [[ -s "$filtered" ]]; then
+              patch --batch --forward -p1 -d source -i "$filtered"
+            fi
           done
-          patch --batch --forward --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch"
+
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/force-kernel-firmware-loader.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/force-fdrv-firmware-loader.patch"
+
+          msg_tx=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+          test "$(grep -Fc 'mdelay(100);' "$msg_tx")" -ge 1
+          sed -i '/^[[:space:]]*mdelay(100);$/d' "$msg_tx"
+          ! grep -Fq 'mdelay(100);' "$msg_tx"
+
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch"
-          patch --batch --forward --fuzz=0 --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
-          patch --batch --forward --fuzz=0 -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-workqueue.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-error-cleanup.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-serialize.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-cmd-tx-mutex.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
 
       - name: Validate ebuild and source layout
         run: |
