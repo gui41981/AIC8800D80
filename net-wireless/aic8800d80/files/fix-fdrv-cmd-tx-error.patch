@@ -24,7 +24,6 @@
 +            if (cmd_mgr->queue_sz == 0)
 +                rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);
 +            spin_unlock_bh(&cmd_mgr->lock);
-+            rwnx_cmd_free(cmd);
 +            if (!list_empty(&cmd_mgr->cmds) && usbdev->state == USB_UP_ST)
 +                WAKE_CMD_WORK(cmd_mgr);
 +            return tx_ret;
@@ -43,7 +42,7 @@
  #endif
              kfree(next->a2e_msg);
 +            if (tx_ret && (next->flags & RWNX_CMD_FLAG_NONBLOCK))
-+                printk(KERN_ERR "aic8800: nonblocking command TX failed: %d\\n", tx_ret);
++                printk(KERN_ERR "aic8800: nonblocking command TX failed: %d\n", tx_ret);
 +            if (tx_ret && !(next->flags & RWNX_CMD_FLAG_NONBLOCK)) {
 +                spin_lock_bh(&cmd_mgr->lock);
 +                next->result = tx_ret;
