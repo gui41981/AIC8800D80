@@ -1,10 +1,10 @@
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
-@@ -205,6 +205,7 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+@@ -205,2 +205,3 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
      bool defer_push = false;
      u8_l empty = 0;
 +    int tx_ret;
-@@ -302,11 +303,27 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+@@ -302,8 +303,22 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
  #ifdef AICWF_SDIO_SUPPORT
 -        aicwf_set_cmd_tx((void *)(sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
 +        tx_ret = aicwf_set_cmd_tx((void *)(sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
@@ -29,11 +29,11 @@
 +                WAKE_CMD_WORK(cmd_mgr);
 +            return tx_ret;
 +        }
-@@ -355,6 +372,7 @@ void cmd_mgr_task_process(struct work_struct *work)
+@@ -355,2 +372,3 @@ void cmd_mgr_task_process(struct work_struct *work)
      struct rwnx_cmd *cur, *next = NULL;
      unsigned long tout;
 +    int tx_ret;
-@@ -382,11 +400,15 @@ void cmd_mgr_task_process(struct work_struct *work)
+@@ -382,6 +400,13 @@ void cmd_mgr_task_process(struct work_struct *work)
  #ifdef AICWF_SDIO_SUPPORT
 -            aicwf_set_cmd_tx((void *)(sdiodev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
 +            tx_ret = aicwf_set_cmd_tx((void *)(sdiodev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
