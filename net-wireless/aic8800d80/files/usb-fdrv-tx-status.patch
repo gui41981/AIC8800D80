@@ -26,11 +26,11 @@
 -    usb_dev->msg_finished = false;
 +    WRITE_ONCE(usb_dev->msg_status, 0);
 +    WRITE_ONCE(usb_dev->msg_finished, false);
-@@ -1485,7 +1487,7 @@
+@@ -1484,7 +1486,7 @@
      ret = wait_event_timeout(usb_dev->msg_wait,
 -        usb_dev->msg_finished, msecs_to_jiffies(CMD_TX_TIMEOUT));
 +        READ_ONCE(usb_dev->msg_finished), msecs_to_jiffies(CMD_TX_TIMEOUT));
-@@ -1496,13 +1498,11 @@
+@@ -1494,13 +1496,11 @@
 -    if (usb_dev->msg_finished == false) {
 -        usb_err("Txmsg timed out\\n");
 -        ret = -ETIMEDOUT;
@@ -58,6 +58,6 @@
  }
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.h
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.h
-@@ -336,7 +336,7 @@
+@@ -118,7 +118,7 @@
 -void aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len);
 +int aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len);
