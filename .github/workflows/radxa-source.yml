@@ -71,16 +71,8 @@ jobs:
 
       - name: Verify FDRV command TX error propagation
         run: |
-          for patch in \\
-            usb-async-cmd-workqueue.patch \\
-            usb-async-cmd-error-cleanup.patch \\
-            usb-async-cmd-serialize.patch \\
-            usb-cmd-tx-mutex.patch
-          do
-            patch --batch --forward -p1 -d source -i "net-wireless/aic8800d80/files/$patch"
-          done
-          patch --batch --forward --dry-run -p1 -d source -i net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.patch
-          patch --batch --forward -p1 -d source -i net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.patch
+          patch --batch --forward --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.patch"
           cmds=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
           test "$(grep -Fc 'tx_ret = aicwf_set_cmd_tx(' "$cmds")" -eq 2
           grep -Fq 'if (tx_ret) {' "$cmds"
