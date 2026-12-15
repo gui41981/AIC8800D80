@@ -21,6 +21,9 @@ CONFIG_CHECK="USB CFG80211 BT"
 src_prepare() {
     sed -i 's/\r$//' "${S}/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c"
     local patch
+    # Apply against pristine aicbluetooth.c before the vendor path patch.
+    eapply "${FILESDIR}/use-kernel-firmware-loader.patch"
+
     local -a patches=(
         fix-usb-firmware-path.patch
         fix-usb-build.patch
@@ -55,7 +58,6 @@ src_prepare() {
         [[ ! -s ${filtered} ]] || eapply "${filtered}"
     done
 
-    eapply "${FILESDIR}/use-kernel-firmware-loader.patch"
     eapply "${FILESDIR}/force-kernel-firmware-loader.patch"
     eapply "${FILESDIR}/force-fdrv-firmware-loader.patch"
 
