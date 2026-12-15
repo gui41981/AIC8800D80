@@ -4,10 +4,10 @@
      bool defer_push = false;
      u8_l empty = 0;
 +    int tx_ret;
-@@ -302,2 +303,2 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+@@ -302,1 +303,1 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
 -        aicwf_set_cmd_tx((void *)(sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
 +        tx_ret = aicwf_set_cmd_tx((void *)(sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
-@@ -304,2 +305,2 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+@@ -304,1 +305,1 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
 -        aicwf_set_cmd_tx((void *)(usbdev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
 +        tx_ret = aicwf_set_cmd_tx((void *)(usbdev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
 @@ -307,1 +308,13 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
@@ -29,10 +29,10 @@
      struct rwnx_cmd *cur, *next = NULL;
      unsigned long tout;
 +    int tx_ret;
-@@ -382,2 +395,2 @@ void cmd_mgr_task_process(struct work_struct *work)
+@@ -382,1 +395,1 @@ void cmd_mgr_task_process(struct work_struct *work)
 -            aicwf_set_cmd_tx((void *)(sdiodev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
 +            tx_ret = aicwf_set_cmd_tx((void *)(sdiodev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
-@@ -384,2 +397,2 @@ void cmd_mgr_task_process(struct work_struct *work)
+@@ -384,1 +397,1 @@ void cmd_mgr_task_process(struct work_struct *work)
 -            aicwf_set_cmd_tx((void *)(usbdev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
 +            tx_ret = aicwf_set_cmd_tx((void *)(usbdev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
 @@ -386,1 +399,7 @@ void cmd_mgr_task_process(struct work_struct *work)
