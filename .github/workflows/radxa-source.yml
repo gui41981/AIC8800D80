@@ -74,13 +74,16 @@ jobs:
           cmds=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
           python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.py" "$cmds"
           test "$(grep -Fc 'tx_ret = aicwf_set_cmd_tx(' "$cmds")" -eq 4
-          grep -Fq 'cmd->result = tx_ret;' "$cmds"
-          grep -Fq 'next->result = tx_ret;' "$cmds"
-          grep -Fq 'complete(&cmd->complete);' "$cmds"
-          grep -Fq 'complete(&next->complete);' "$cmds"
+          grep -Fq 'if (tx_ret) {' "$cmds"
           grep -Fq 'list_del(&cmd->list);' "$cmds"
-          grep -Fq 'rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);' "$cmds"
-          ! grep -Fq 'rwnx_cmd_free(cmd);' "$cmds"
+          grep -Fq 'cmd_mgr->queue_sz--;' "$cmds"
+          grep -Fq 'return tx_ret;' "$cmds"
+          grep -Fq 'if (tx_ret && !(next->flags & RWNX_CMD_FLAG_NONBLOCK))' "$cmds"
+          grep -Fq 'next->result = tx_ret;' "$cmds"
+          grep -Fq 'complete(&next->complete);' "$cmds"
+          ! grep -Fq 'cmd->result = tx_ret;' "$cmds"
+          ! grep -Fq 'complete(&cmd->complete);' "$cmds"
+          python3 -m py_compile "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.py"
 
       - name: Build Radxa RF test binaries
         run: |
