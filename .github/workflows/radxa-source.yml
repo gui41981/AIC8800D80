@@ -22,16 +22,6 @@ jobs:
 
       - name: Reproduce ebuild USB patch sequence and validate scan ownership
         run: |
-          sed -i 's/\r$//' source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicbluetooth.c")
-          data = path.read_bytes()
-          path.write_bytes(data.replace(b"\r\n", b"\n").replace(b"\r", b"\n"))
-          assert b"\r" not in path.read_bytes()
-          PY
-          # The loader patch only changes aicbluetooth.c; it is unrelated to scan ownership.
-
           for patch in \
             fix-usb-firmware-path.patch \
             fix-usb-build.patch \
@@ -79,8 +69,6 @@ jobs:
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-serialize.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-cmd-tx-mutex.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
-          sed -n '450,515p' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
-          grep -n -A18 -B8 'if (!reqcfm' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c || true
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
 
       - name: Validate ebuild and source layout
