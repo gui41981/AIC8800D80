@@ -78,6 +78,9 @@ jobs:
           grep -Fq 'next->result = tx_ret;' "$cmds"
           grep -Fq 'complete(&cmd->complete);' "$cmds"
           grep -Fq 'complete(&next->complete);' "$cmds"
+          grep -Fq 'list_del(&cmd->list);' "$cmds"
+          grep -Fq 'rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);' "$cmds"
+          ! grep -Fq 'rwnx_cmd_free(cmd);' "$cmds"
 
       - name: Build Radxa RF test binaries
         run: |
@@ -103,15 +106,19 @@ jobs:
               *(("AUX", path.name, path) for path in (root / "files").glob("*.patch")),
               *(("AUX", path.name, path) for path in (root / "files").glob("*.py")),
           ]
+          missing = []
           for kind, name, path in candidates:
               if (kind, name) in manifest:
                   continue
               data = path.read_bytes()
-              print(
+              missing.append(
                   f"{kind} {name} {len(data)} BLAKE2B "
                   f"{hashlib.blake2b(data, digest_size=64).hexdigest()} SHA512 "
                   f"{hashlib.sha512(data).hexdigest()}"
               )
+          if missing:
+              print("\\n".join(missing))
+              raise SystemExit("Manifest entries are missing")
           PY
 
       - name: Verify Manifest digests
