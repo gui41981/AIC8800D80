@@ -29,7 +29,7 @@ jobs:
             usb-async-cmd-serialize.patch \
             usb-cmd-tx-mutex.patch
           do
-            patch --batch --forward -p1 -d source -i "net-wireless/aic8800d80/files/$patch"
+            patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/$patch"
           done
           patch --batch --forward --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch"
