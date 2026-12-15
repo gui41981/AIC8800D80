@@ -93,6 +93,77 @@ src_prepare() {
 
     sed -i \
         -e 's/^void aicwf_set_cmd_tx(/int aicwf_set_cmd_tx(/' \
+        -e 's/^    aicwf_bus_txmsg(bus, buffer, len + 8);/    return aicwf_bus_txmsg(bus, buffer, len + 8);/' \
+        "${loader_cmds}"
+    sed -i 's/^void aicwf_set_cmd_tx(/int aicwf_set_cmd_tx(/' "${loader_cmds_h}"
+
+    sed -i \
+        -e '/if(usbdev->bus_if->state == BUS_DOWN_ST) {/,/}/ s/return 0;/return -EIO;/' \
+        -e '/cmd = kzalloc(sizeof(struct rwnx_cmd), nonblock ? GFP_ATOMIC : GFP_KERNEL);/a\    if (!cmd) {\n        rwnx_msg_free(msg, msg_params);\n        return -ENOMEM;\n    }' \
+        -e 's/^        aicwf_set_cmd_tx((void *)(usbdev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);/        ret = aicwf_set_cmd_tx((void *)(usbdev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);/' \
+        "${loader_cmds}"
+
+    # WLAN command allocator: never busy-wait with local IRQs disabled, and
+    # handle exhaustion at both call sites without dereferencing a NULL cmd.
+    local msg_tx="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c"
+    grep -Fq 'mdelay(100);' "${msg_tx}" || die "Unexpected WLAN command allocator"
+    [[ $(grep -Fc 'cmd = rwnx_cmd_malloc();' "${msg_tx}") -eq 2 ]] || die "Unexpected WLAN command allocation call sites"
+    sed -i \
+        -e '/^[[:space:]]*mdelay(100);$/d' \
+        -e '/cmd = rwnx_cmd_malloc();/a\    if (!cmd) {\n        rwnx_msg_free(rwnx_hw, msg_params);\n        return -ENOMEM;\n    }' \
+        "${msg_tx}"
+
+    # RX pool replenishment can run from USB completion context. Do not spin
+    # for 10 ms while holding the pool spinlock with local IRQs disabled.
+    local rx_prealloc="${S}/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicwf_rx_prealloc.c"
+    grep -Fq 'mdelay(10);' "${rx_prealloc}" || die "Unexpected RX preallocation low-water path"
+    sed -i '/^[[:space:]]*mdelay(10);$/d' "${rx_prealloc}"
+
+    # USB RX submission failures must not busy-wait in completion context.
+    # The message-endpoint submitter must propagate errors, and its refill loop
+    # must stop on failure instead of repeatedly reusing the returned buffer.
+    local usb_rx="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c"
+    [[ $(grep -Fc 'mdelay(100);' "${usb_rx}") -eq 3 ]] || die "Unexpected USB RX submit failure paths"
+    grep -Fq 'usb msg rx refill fail' "${usb_rx}" || die "Unexpected USB message RX refill loop"
+    grep -Fq 'usb submit msg rx urb fail:%d' "${usb_rx}" || die "Unexpected USB message RX submit path"
+    sed -i \
+        -e '/^[[:space:]]*mdelay(100);$/d' \
+        -e '/usb submit msg rx urb fail:/,/^    return 0;$/ s/^    return 0;$/    return ret;/' \
+        -e '/usb msg rx refill fail/{n;N;s/if (usb_dev->state != USB_UP_ST)\n[[:space:]]*return;/return;/;}' \
+        "${usb_rx}"
+
+        eapply "${FILESDIR}/fix-usb-probe-lifecycle.patch"
+eapply "${FILESDIR}/usb-async-cmd-workqueue.patch"
+    eapply "${FILESDIR}/usb-async-cmd-error-cleanup.patch"
+eapply "${FILESDIR}/usb-async-cmd-serialize.patch"
+    eapply "${FILESDIR}/usb-cmd-tx-mutex.patch"
+    # FDRV USB command transport: retain the completion status and expose
+    # the transport result to callers. Match source statements, not line
+    # numbers, so preceding kernel patches cannot shift these edits.
+    local fdrv_usb="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c"
+    local fdrv_usb_h="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.h"
+    local fdrv_cmds="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c"
+    local fdrv_cmds_h="${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.h"
+
+    grep -Fq 'int msg_finished;' "${fdrv_usb_h}" || die "Unexpected FDRV USB device layout"
+    grep -Fq 'struct mutex cmd_tx_lock;' "${fdrv_usb_h}" || die "FDRV command TX mutex missing"
+    grep -Fq 'usb_dev->msg_finished = true;' "${fdrv_usb}" || die "Unexpected FDRV USB completion callback"
+    grep -Fq 'usb_dev->msg_finished = false;' "${fdrv_usb}" || die "Unexpected FDRV USB TX submission"
+    grep -Fq 'usb_dev->msg_finished, msecs_to_jiffies(CMD_TX_TIMEOUT)' "${fdrv_usb}" || die "Unexpected FDRV USB completion wait"
+    grep -Fq 'void aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len)' "${fdrv_cmds}" || die "Unexpected FDRV command TX function"
+    grep -Fq 'void aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len);' "${fdrv_cmds_h}" || die "Unexpected FDRV command TX prototype"
+    grep -Fq 'aicwf_bus_txmsg(bus, buffer, len + 8);' "${fdrv_cmds}" || die "Unexpected FDRV bus TX call"
+
+    sed -i '/int msg_finished;/a\    int msg_status;' "${fdrv_usb_h}"
+    sed -i \
+        -e 's/usb_dev->msg_finished = true;/WRITE_ONCE(usb_dev->msg_status, urb->status);\n    WRITE_ONCE(usb_dev->msg_finished, true);/' \
+        -e 's/usb_dev->msg_finished = false;/WRITE_ONCE(usb_dev->msg_status, 0);\n    WRITE_ONCE(usb_dev->msg_finished, false);/' \
+        -e 's/        usb_dev->msg_finished, msecs_to_jiffies(CMD_TX_TIMEOUT));/        READ_ONCE(usb_dev->msg_finished), msecs_to_jiffies(CMD_TX_TIMEOUT));/' \
+        -e '/    if (usb_dev->msg_finished == false) {/,/^    }/c\    ret = READ_ONCE(usb_dev->msg_status);\n    if (ret)\n        goto exit;\n    ret = 0;' \
+        "${fdrv_usb}"
+
+    sed -i \
+        -e 's/^void aicwf_set_cmd_tx(/int aicwf_set_cmd_tx(/' \
         -e '/^int aicwf_set_cmd_tx/,/^}/ s/^[[:space:]]*u16 index = 0;/    u16 index = 0;\n    int ret;/' \
         -e '/^int aicwf_set_cmd_tx/,/^}/ s/^[[:space:]]*return;$/        return -EIO;/' \
         -e '/^int aicwf_set_cmd_tx/,/^}/ s/^[[:space:]]*aicwf_bus_txmsg(bus, buffer, len + 8);/    ret = aicwf_bus_txmsg(bus, buffer, len + 8);/' \
@@ -100,6 +171,13 @@ src_prepare() {
         "${fdrv_cmds}"
     sed -i 's/^void aicwf_set_cmd_tx(/int aicwf_set_cmd_tx(/' "${fdrv_cmds_h}"
 
+    grep -Fq 'int msg_status;' "${fdrv_usb_h}" || die "FDRV TX status field was not added"
+    grep -Fq 'WRITE_ONCE(usb_dev->msg_status, urb->status);' "${fdrv_usb}" || die "FDRV USB completion status was not captured"
+    grep -Fq 'READ_ONCE(usb_dev->msg_finished)' "${fdrv_usb}" || die "FDRV USB completion wait was not synchronized"
+    grep -Fq 'int aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len)' "${fdrv_cmds}" || die "FDRV command TX return type was not changed"
+    grep -Fq 'return -EIO;' "${fdrv_cmds}" || die "FDRV command TX down-state error was not added"
+    grep -Fq 'ret = aicwf_bus_txmsg(bus, buffer, len + 8);' "${fdrv_cmds}" || die "FDRV bus TX result was not captured"
+    grep -Fq 'int aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len);' "${fdrv_cmds_h}" || die "FDRV command TX prototype was not changed"
     eapply "${FILESDIR}/fix-usb-rx-scan-bounds.patch"
     eapply "${FILESDIR}/fix-scan-command-ownership.patch"
     eapply_user
