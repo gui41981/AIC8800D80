@@ -79,6 +79,8 @@ jobs:
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-serialize.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-cmd-tx-mutex.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
+          sed -n '450,515p' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+          grep -n -A18 -B8 'if (!reqcfm' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c || true
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
 
       - name: Validate ebuild and source layout
