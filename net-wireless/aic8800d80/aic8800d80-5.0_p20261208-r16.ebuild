@@ -173,7 +173,7 @@ eapply "${FILESDIR}/usb-async-cmd-serialize.patch"
     sed -i 's/^void aicwf_set_cmd_tx(/int aicwf_set_cmd_tx(/' "${fdrv_cmds_h}"
 
     # Propagate FDRV USB TX failures through both command-manager send paths.
-    eapply "${FILESDIR}/fix-fdrv-cmd-tx-error.patch"
+    python3 "${FILESDIR}/fix-fdrv-cmd-tx-error.py" "${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c"
 
     grep -Fq 'int msg_status;' "${fdrv_usb_h}" || die "FDRV TX status field was not added"
     grep -Fq 'WRITE_ONCE(usb_dev->msg_status, urb->status);' "${fdrv_usb}" || die "FDRV USB completion status was not captured"
