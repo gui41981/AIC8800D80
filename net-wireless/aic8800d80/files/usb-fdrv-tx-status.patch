@@ -1,15 +1,14 @@
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.h
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.h
-@@ -171,6 +171,7 @@
- 
+@@ -1,4 +1,5 @@
      int msg_finished;
 +    int msg_status;
      wait_queue_head_t msg_wait;
+     struct mutex cmd_tx_lock;
      ulong msg_busy;
-     struct urb *msg_out_urb;
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
-@@ -1423,7 +1423,8 @@
+@@ -1,8 +1,9 @@
  static void aicwf_usb_send_msg_complete(struct urb *urb)
  {
      struct aic_usb_dev *usb_dev = (struct aic_usb_dev *) urb->context;
@@ -20,44 +19,50 @@
      if (waitqueue_active(&usb_dev->msg_wait))
          wake_up(&usb_dev->msg_wait);
  }
-@@ -1450,7 +1451,8 @@
- #endif
- 
+@@ -1 +1,2 @@
 -    usb_dev->msg_finished = false;
 +    WRITE_ONCE(usb_dev->msg_status, 0);
 +    WRITE_ONCE(usb_dev->msg_finished, false);
-@@ -1484,7 +1486,7 @@
+@@ -1,2 +1,2 @@
      ret = wait_event_timeout(usb_dev->msg_wait,
 -        usb_dev->msg_finished, msecs_to_jiffies(CMD_TX_TIMEOUT));
 +        READ_ONCE(usb_dev->msg_finished), msecs_to_jiffies(CMD_TX_TIMEOUT));
-@@ -1494,13 +1496,11 @@
+@@ -1,5 +1,4 @@
 -    if (usb_dev->msg_finished == false) {
 -        usb_err("Txmsg timed out\\n");
 -        ret = -ETIMEDOUT;
+-        goto exit;
+-    }
 +    ret = READ_ONCE(usb_dev->msg_status);
-+    if (ret) {
-         goto exit;
-     }
++    if (ret)
++        goto exit;
 +    ret = 0;
- exit:
-     #if 0
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
-@@ -564,7 +564,7 @@
+@@ -1 +1 @@
 -void aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len)
 +int aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len)
-@@ -574,7 +574,7 @@
-     struct aicwf_bus *bus = NULL;
+@@ -1,4 +1,4 @@
      if (!usbdev->state) {
          printk("down msg \\n");
 -        return;
 +        return -EIO;
-@@ -602,5 +602,5 @@
+     }
+@@ -1,3 +1,4 @@
+ {
+     u8 *buffer = NULL;
+     u16 index = 0;
++    int ret;
+@@ -1,5 +1,6 @@
 -    aicwf_bus_txmsg(bus, buffer, len + 8);
-+    return aicwf_bus_txmsg(bus, buffer, len + 8);
++    ret = aicwf_bus_txmsg(bus, buffer, len + 8);
+ #ifndef AICWF_SDIO_SUPPORT
+     mutex_unlock(&usbdev->cmd_tx_lock);
+ #endif
++    return ret;
  }
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.h
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.h
-@@ -118,7 +118,7 @@
+@@ -1 +1 @@
 -void aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len);
 +int aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len);
