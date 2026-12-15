@@ -71,12 +71,12 @@ jobs:
 
       - name: Verify FDRV command TX error propagation
         run: |
-          patch --batch --forward --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.patch"
-          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.patch"
           cmds=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
-          test "$(grep -Fc 'tx_ret = aicwf_set_cmd_tx(' "$cmds")" -eq 2
-          grep -Fq 'if (tx_ret) {' "$cmds"
+          python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.py" "$cmds"
+          test "$(grep -Fc 'tx_ret = aicwf_set_cmd_tx(' "$cmds")" -eq 4
+          grep -Fq 'cmd->result = tx_ret;' "$cmds"
           grep -Fq 'next->result = tx_ret;' "$cmds"
+          grep -Fq 'complete(&cmd->complete);' "$cmds"
           grep -Fq 'complete(&next->complete);' "$cmds"
 
       - name: Build Radxa RF test binaries
