@@ -21,11 +21,11 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
 @@ -483,8 +483,11 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
  #endif
      }
- 
+
 -    if(!reqcfm || ret)
 +    if (!reqcfm || ret)
          rwnx_cmd_free(cmd);//kfree(cmd);
- 
+
 +    /* A rejected command was never queued; release its message as well. */
 +    if (reqcfm && ret)
 +        rwnx_msg_free(rwnx_hw, msg_params);
@@ -34,13 +34,13 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
  }
 @@ -4140,7 +4143,8 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
                  */
- 
+
                  if (add_if_cfm.status != 0) {
 -                    return -EIO;
 +                    err = -EIO;
 +                    goto error;
                  }
- 
+
                  /* Save the index retrieved from LMAC */
 @@ -4179,7 +4183,9 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
          ie_req = rwnx_msg_zalloc(SCANU_VENDOR_IE_REQ, TASK_SCANU, DRV_TASK_ID,
@@ -51,13 +51,13 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
 +            err = -ENOMEM;
 +            goto error;
 +        }
- 
+
          ie_req->add_ie_len = param->ie_len;
          ie_req->vif_idx = rwnx_vif->vif_index;
 @@ -4191,7 +4197,9 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
          req->add_ie_len = 0;
          req->add_ies = 0;
- 
+
 -        if ((err = rwnx_send_msg(rwnx_hw, ie_req, 1, SCANU_VENDOR_IE_CFM, NULL)))
 +        err = rwnx_send_msg(rwnx_hw, ie_req, 1, SCANU_VENDOR_IE_CFM, NULL);
 +        ie_req = NULL; /* rwnx_send_msg consumes the message on every path. */
@@ -67,7 +67,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
          }
 @@ -4213,11 +4221,15 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
      }
- 
+
      /* Send the SCANU_START_REQ message to LMAC FW */
 -    return rwnx_send_msg(rwnx_hw, req, 1,  SCANU_START_CFM_ADDTIONAL, NULL);
 +    err = rwnx_send_msg(rwnx_hw, req, 1, SCANU_START_CFM_ADDTIONAL, NULL);
@@ -87,13 +87,13 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 @@ -2931,7 +2931,10 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
- 
+
      rwnx_hw->scan_request = request;
      if ((error = rwnx_send_scanu_req(rwnx_hw, rwnx_vif, request)))
 +    {
 +        rwnx_hw->scan_request = NULL;
          return error;
 +    }
- 
+
      return 0;
  }
