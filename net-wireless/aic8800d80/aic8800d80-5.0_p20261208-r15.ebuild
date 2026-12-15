@@ -147,6 +147,7 @@ eapply "${FILESDIR}/usb-async-cmd-serialize.patch"
 
     grep -Fq 'int msg_finished;' "${fdrv_usb_h}" || die "Unexpected FDRV USB device layout"
     grep -Fq 'struct mutex cmd_tx_lock;' "${fdrv_usb_h}" || die "FDRV command TX mutex missing"
+    grep -Fq 'mutex_lock(&usbdev->cmd_tx_lock);' "${fdrv_cmds}" || die "FDRV command TX lock missing"
     grep -Fq 'usb_dev->msg_finished = true;' "${fdrv_usb}" || die "Unexpected FDRV USB completion callback"
     grep -Fq 'usb_dev->msg_finished = false;' "${fdrv_usb}" || die "Unexpected FDRV USB TX submission"
     grep -Fq 'usb_dev->msg_finished, msecs_to_jiffies(CMD_TX_TIMEOUT)' "${fdrv_usb}" || die "Unexpected FDRV USB completion wait"
