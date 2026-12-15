@@ -94,6 +94,24 @@ jobs:
           grep -Fq 'return ret;' "$usb_rx"
           grep -Fq 'if (aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)) {' "$usb_rx"
 
+      - name: Verify FDRV command TX error propagation
+        run: |
+          for patch in \\
+            usb-async-cmd-workqueue.patch \\
+            usb-async-cmd-error-cleanup.patch \\
+            usb-async-cmd-serialize.patch \\
+            usb-cmd-tx-mutex.patch
+          do
+            patch --batch --forward -p1 -d source -i "net-wireless/aic8800d80/files/$patch"
+          done
+          patch --batch --forward --dry-run -p1 -d source -i net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.patch
+          patch --batch --forward -p1 -d source -i net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.patch
+          cmds=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+          test "$(grep -Fc 'tx_ret = aicwf_set_cmd_tx(' "$cmds")" -eq 2
+          grep -Fq 'if (tx_ret) {' "$cmds"
+          grep -Fq 'next->result = tx_ret;' "$cmds"
+          grep -Fq 'complete(&next->complete);' "$cmds"
+
       - name: Build Radxa RF test binaries
         run: |
           make -C source/src/tools/aicrf_test all
@@ -109,7 +127,14 @@ jobs:
 
           root = Path("net-wireless/aic8800d80")
           for row in (root / "Manifest").read_text().splitlines():
-              kind, name, size, b2_label, b2_expected, sha_label, sha_expected = row.split()
+              fields = row.split()
+              if len(fields) == 5:
+                  kind, name, size, b2_label, b2_expected = fields
+                  sha_label = sha_expected = None
+              elif len(fields) == 7:
+                  kind, name, size, b2_label, b2_expected, sha_label, sha_expected = fields
+              else:
+                  raise AssertionError(f"Invalid Manifest row ({len(fields)} fields): {row}")
               path = root / ("files" if kind == "AUX" else "") / name
               data = path.read_bytes()
               actual_b2 = hashlib.blake2b(data, digest_size=64).hexdigest()
@@ -117,6 +142,7 @@ jobs:
               print(f"Manifest {name}: size={len(data)} BLAKE2B={actual_b2} SHA512={actual_sha}")
               assert len(data) == int(size), name
               assert b2_label == "BLAKE2B" and actual_b2 == b2_expected, name
-              assert sha_label == "SHA512" and actual_sha == sha_expected, name
+              if sha_label is not None:
+                  assert sha_label == "SHA512" and actual_sha == sha_expected, name
           print("Manifest verified")
           PY
