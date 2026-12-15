@@ -35,6 +35,10 @@ jobs:
           done
           patch --batch --forward --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch"
+          patch --batch --forward --fuzz=0 --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
+          patch --batch --forward --fuzz=0 -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
+          patch --batch --forward --fuzz=0 --dry-run -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
+          patch --batch --forward --fuzz=0 -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
 
       - name: Validate ebuild and source layout
         run: |
