@@ -19,14 +19,14 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
      }
  #endif
 @@ -483,10 +483,14 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
-+#ifdef AICWF_SDIO_SUPPORT
-+    if (!reqcfm || ret)
-+        rwnx_cmd_free(cmd);
-+#else
-+    if (reqcfm && ret)
-+        rwnx_cmd_free(cmd);
-+#endif
-+
+ #ifdef AICWF_SDIO_SUPPORT
+     if (!reqcfm || ret)
+         rwnx_cmd_free(cmd);
+ #else
+     if (reqcfm && ret)
+         rwnx_cmd_free(cmd);
+ #endif
+ 
 +    /* A rejected command was never queued; release its message as well. */
 +    if (reqcfm && ret)
 +        rwnx_msg_free(rwnx_hw, msg_params);
