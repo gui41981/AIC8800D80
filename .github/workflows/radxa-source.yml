@@ -76,6 +76,7 @@ jobs:
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-error-cleanup.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-serialize.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-cmd-tx-mutex.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-atomic-mesh-cmd-tx.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-usb-rx-scan-bounds.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-tx-cfm-length.patch"
@@ -120,6 +121,22 @@ jobs:
           assert "[MSG_I(SCANU_START_CFM)]" in scan_table
           assert "SCANU_START_CFM_ADDTIONAL" not in scan_table
           PY
+          mesh_tx=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+          python3 - "$mesh_tx" <<'PY'
+          import pathlib
+          import sys
+          source = pathlib.Path(sys.argv[1]).read_text()
+          start = source.index("static int rwnx_send_msg(struct")
+          end = source.index("\n\nstatic int rwnx_send_msg1(", start)
+          function = source[start:end]
+          assert "cmd->flags |= RWNX_CMD_FLAG_NONBLOCK;" in function
+          assert "ret = cmd_mgr_queue_force_defer(rwnx_hw->cmd_mgr, cmd);" in function
+          assert "aicwf_set_cmd_tx((void *)(rwnx_hw->usbdev)" not in function
+          assert "#ifdef AICWF_SDIO_SUPPORT" in function
+          assert "if (reqcfm && ret)" in function
+          assert "if (!reqcfm || ret)" in function
+          PY
+
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-error-recovery.patch"
           scan_main=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
