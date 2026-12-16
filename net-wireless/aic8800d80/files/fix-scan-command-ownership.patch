@@ -64,7 +64,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
 
      /* Send the SCANU_START_REQ message to LMAC FW */
 -    return rwnx_send_msg(rwnx_hw, req, 1,  SCANU_START_CFM_ADDTIONAL, NULL);
-+    err = rwnx_send_msg(rwnx_hw, req, 1, SCANU_START_CFM_ADDTIONAL, NULL);
++    err = rwnx_send_msg(rwnx_hw, req, 1, SCANU_START_CFM, NULL);
 +    req = NULL; /* rwnx_send_msg consumes the message on every path. */
 +    if (!err)
 +        return 0;
