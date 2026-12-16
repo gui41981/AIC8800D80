@@ -1,0 +1,19 @@
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+@@ -59,7 +59,13 @@ static void cmd_complete(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+ 
+     cmd->flags |= RWNX_CMD_FLAG_DONE;
+     if (cmd->flags & RWNX_CMD_FLAG_NONBLOCK) {
+-        rwnx_cmd_free(cmd);//kfree(cmd);AIDEN
++        /*
++         * WAIT_PUSH commands are owned by cmd_mgr_task_process().  That
++         * worker removes them from the manager list and returns their pool
++         * slot after USB TX.  Do not make the slot reusable from an RX
++         * completion while the worker still holds the command pointer.
++         */
++        if (!(cmd->flags & RWNX_CMD_FLAG_WAIT_PUSH))
++            rwnx_cmd_free(cmd);//kfree(cmd);AIDEN
+     } else {
+         if (RWNX_CMD_WAIT_COMPLETE(cmd->flags)) {
+             cmd->result = 0;
+             complete(&cmd->complete);
