@@ -1,14 +1,25 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
-@@ -712,6 +712,18 @@ static inline int rwnx_rx_scanu_result_ind(struct rwnx_hw *rwnx_hw,
+@@ -712,14 +712,30 @@ static inline int rwnx_rx_scanu_result_ind(struct rwnx_hw *rwnx_hw,
                                             struct rwnx_cmd *cmd,
                                             struct ipc_e2a_msg *msg)
  {
+     struct cfg80211_bss *bss = NULL;
+     struct ieee80211_channel *chan;
+-    struct scanu_result_ind *ind = (struct scanu_result_ind *)msg->param;
+-    struct ieee80211_mgmt *mgmt = (struct ieee80211_mgmt *)ind->payload;
++    struct scanu_result_ind *ind;
++    struct ieee80211_mgmt *mgmt;
+ 	u64 tsf;
+ 	u8 *ie;
+ 	size_t ielen;
+ 	u16 capability, beacon_interval;
+-    u16 len = ind->length;
++    u16 len;
 +    const size_t result_hdr_len = offsetof(struct scanu_result_ind, payload);
 +    const size_t frame_hdr_len =
 +        offsetof(struct ieee80211_mgmt, u.probe_resp.variable);
-+    struct scanu_result_ind *ind;
 +
 +    if (msg->param_len < result_hdr_len) {
 +        txrx_err("truncated SCANU_RESULT_IND: %u bytes (need %zu)\\n",
@@ -22,8 +33,5 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c b/src/
 +                 ind->length, msg->param_len - result_hdr_len);
 +        return 0;
 +    }
-+
-     struct cfg80211_bss *bss = NULL;
-     struct ieee80211_channel *chan;
--    struct scanu_result_ind *ind = (struct scanu_result_ind *)msg->param;
-     struct ieee80211_mgmt *mgmt = (struct ieee80211_mgmt *)ind->payload;
++    mgmt = (struct ieee80211_mgmt *)ind->payload;
++    len = ind->length;
