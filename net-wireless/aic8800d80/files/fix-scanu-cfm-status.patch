@@ -30,7 +30,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c b/src/
      if (rwnx_hw->scan_request 
  #ifdef CONFIG_SCHED_SCAN
          && !rwnx_hw->is_sched_scan
-@@ -667,9 +674,9 @@
+@@ -667,8 +674,9 @@
  
  
  #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0)
