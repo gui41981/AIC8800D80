@@ -1,7 +1,7 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
-@@ -2930,8 +2930,11 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
+@@ -2930,7 +2930,10 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
  
      rwnx_hw->scan_request = request;
 -    if ((error = rwnx_send_scanu_req(rwnx_hw, rwnx_vif, request)))
@@ -16,7 +16,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
-@@ -4128,7 +4128,8 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+@@ -4128,6 +4128,7 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
  
                  if (add_if_cfm.status != 0) {
 -                    return -EIO;
@@ -25,7 +25,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
                  }
  
                  /* Save the index retrieved from LMAC */
-@@ -4169,7 +4170,10 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+@@ -4169,5 +4170,8 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
                                sizeof(struct scanu_vendor_ie_req));
          if (!ie_req)
 -            return -ENOMEM;
@@ -35,7 +35,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/
 +        }
  
          ie_req->add_ie_len = param->ie_len;
-@@ -4214,12 +4218,20 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+@@ -4214,11 +4218,15 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
  #endif
  
      /* Send the SCANU_START_REQ message to LMAC FW */
