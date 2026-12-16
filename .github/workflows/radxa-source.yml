@@ -92,6 +92,7 @@ jobs:
           grep -Fq "ind->length > msg->param_len - offsetof(struct scanu_result_ind, payload)" "$fdrv_msg_rx"
           grep -Fq "ind->length < offsetof(struct ieee80211_mgmt, u.probe_resp.variable)" "$fdrv_msg_rx"
           ! grep -Fq "rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, msg);" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
+          sed -n '640,675p' "$fdrv_msg_rx"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scanu-cfm-status.patch"
           python3 - "$fdrv_msg_rx" <<'PY'
           import pathlib
