@@ -187,7 +187,6 @@ eapply "${FILESDIR}/usb-async-cmd-serialize.patch"
     eapply "${FILESDIR}/fix-usb-rx-scan-bounds.patch"
     eapply "${FILESDIR}/fix-fdrv-usb-rx-scan-bounds.patch"
     eapply "${FILESDIR}/fix-fdrv-tx-cfm-length.patch"
-    eapply "${FILESDIR}/fix-scanu-result-frame-bounds.patch"
     eapply "${FILESDIR}/fix-scanu-cfm-status.patch"
     eapply "${FILESDIR}/fix-scan-command-ownership.patch"
     eapply_user
