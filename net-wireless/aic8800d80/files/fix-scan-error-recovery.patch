@@ -1,0 +1,55 @@
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
+@@ -2930,8 +2930,11 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
+ 
+     rwnx_hw->scan_request = request;
+-    if ((error = rwnx_send_scanu_req(rwnx_hw, rwnx_vif, request)))
++    if ((error = rwnx_send_scanu_req(rwnx_hw, rwnx_vif, request))) {
++        rwnx_hw->scan_request = NULL;
++        rwnx_hw->scanning = 0;
+         return error;
++    }
+ 
+     return 0;
+ }
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+@@ -4128,7 +4128,8 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+ 
+                 if (add_if_cfm.status != 0) {
+-                    return -EIO;
++                    err = -EIO;
++                    goto error;
+                 }
+ 
+                 /* Save the index retrieved from LMAC */
+@@ -4169,7 +4170,10 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+                               sizeof(struct scanu_vendor_ie_req));
+         if (!ie_req)
+-            return -ENOMEM;
++        {
++            err = -ENOMEM;
++            goto error;
++        }
+ 
+         ie_req->add_ie_len = param->ie_len;
+@@ -4214,12 +4218,20 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+ #endif
+ 
+     /* Send the SCANU_START_REQ message to LMAC FW */
+-    return rwnx_send_msg(rwnx_hw, req, 1,  SCANU_START_CFM_ADDTIONAL, NULL);
++    err = rwnx_send_msg(rwnx_hw, req, 1,  SCANU_START_CFM_ADDTIONAL, NULL);
++    if (err)
++        goto error;
++    return 0;
+ error:
+     if (req != NULL)
+         rwnx_msg_free(rwnx_hw, req);
+     if (ie_req != NULL)
+         rwnx_msg_free(rwnx_hw, ie_req);
+-    return -ENOMEM;
++    rwnx_hw->scanning = 0;
++    return err;
+ }
