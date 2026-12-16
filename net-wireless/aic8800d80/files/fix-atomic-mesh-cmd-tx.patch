@@ -1,6 +1,6 @@
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
-@@ -465,12 +465,18 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
+@@ -465,12 +465,22 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
      if(reqcfm) {
          cmd->flags &= ~RWNX_CMD_FLAG_WAIT_ACK; // we don't need ack any more
          ret = rwnx_hw->cmd_mgr->queue(rwnx_hw->cmd_mgr, cmd);
