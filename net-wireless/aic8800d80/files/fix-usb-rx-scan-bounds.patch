@@ -23,7 +23,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c b/src/US
  
      return true;
  }
-@@ -189,63 +189,91 @@
+@@ -189,63 +189,90 @@
  
      while (1) {
          spin_lock_irqsave(&rx_priv->rxqlock, flags);
@@ -117,8 +117,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c b/src/US
 +                skb_put(skb_inblock, aggr_len + 4);
 +                memcpy(skb_inblock->data, data, aggr_len + 4);
 +                msg = (struct ipc_e2a_msg *)(skb_inblock->data + 4);
-+                if (msg->param_len > sizeof(msg->param) ||
-+                    msg->param_len > pkt_len - offsetof(struct ipc_e2a_msg, param)) {
++                if (msg->param_len > pkt_len - offsetof(struct ipc_e2a_msg, param)) {
 +                    txrx_err("invalid IPC parameter length %u (message %u)\n",
 +                             msg->param_len, pkt_len);
 +                } else if ((skb_inblock->data[2] & 0x7f) == USB_TYPE_CFG_CMD_RSP) {
