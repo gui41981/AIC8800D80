@@ -1,0 +1,57 @@
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+@@ -584,14 +584,28 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
+                 data = buffer->read;
+                 pkt_len = (*data | (*(data + 1) << 8));
+                 //printk("%s cnt:%d pkt_len:%d \r\n", __func__, cnt, pkt_len);
+-#ifndef CONFIG_USB_RX_REASSEMBLE
+-                if (pkt_len > buffer->len) {
+-                    AICWFDBG(LOGERROR, "%s pkt_len:%d buffer->len:%d\r\n", __func__, pkt_len, buffer->len);
++                /*
++                 * The USB header is four bytes. Config lengths cover the IPC
++                 * message; data lengths exclude the fixed RX hardware header.
++                 */
++                if (buffer->len < 4) {
++                    txrx_err("truncated USB RX header: %u bytes\n", buffer->len);
+                     aicwf_prealloc_rxbuff_free(buffer, &rx_priv->rxbuff_lock);
+                     atomic_dec(&rx_priv->rx_cnt);
+                     return -EBADE;
+                 }
+-#endif
++                if ((data[2] & USB_TYPE_CFG) == USB_TYPE_CFG) {
++                    if (pkt_len < offsetof(struct ipc_e2a_msg, param) ||
++                        pkt_len > buffer->len - 4 ||
++                        roundup((size_t)pkt_len, RX_ALIGNMENT) > buffer->len - 4) {
++                        txrx_err("invalid USB IPC frame length %u (remaining %u)\n",
++                                 pkt_len, buffer->len);
++                        aicwf_prealloc_rxbuff_free(buffer, &rx_priv->rxbuff_lock);
++                        atomic_dec(&rx_priv->rx_cnt);
++                        return -EBADE;
++                    }
++                } else if (buffer->len < RX_HWHRD_LEN ||
++                           pkt_len > buffer->len - RX_HWHRD_LEN) {
++                    txrx_err("invalid USB data frame length %u (remaining %u)\n",
++                             pkt_len, buffer->len);
++                    aicwf_prealloc_rxbuff_free(buffer, &rx_priv->rxbuff_lock);
++                    atomic_dec(&rx_priv->rx_cnt);
++                    return -EBADE;
++                }
+@@ -624,8 +638,14 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
+                     }
+                     memcpy(msg, data, aggr_len + 4);
+ 
+-                    if(((*(msg + 2) & 0x7f) == USB_TYPE_CFG_CMD_RSP) && (rx_priv->usbdev->bus_if->state != (int)USB_DOWN_ST))
+-                        rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, (struct ipc_e2a_msg *)(msg + 4));
++                    if (((*(msg + 2) & 0x7f) == USB_TYPE_CFG_CMD_RSP) &&
++                        (rx_priv->usbdev->bus_if->state != (int)USB_DOWN_ST)) {
++                        struct ipc_e2a_msg *ipc = (struct ipc_e2a_msg *)(msg + 4);
++                        if (ipc->param_len <= aggr_len - offsetof(struct ipc_e2a_msg, param))
++                            rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, ipc);
++                        else
++                            txrx_err("invalid IPC parameter length %u (message %u)\n",
++                                     ipc->param_len, aggr_len);
++                    }
+ 
+                     if((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
+                         aicwf_usb_host_tx_cfm_handler(&(rx_priv->usbdev->rwnx_hw->usb_env), (u32 *)(msg + 4));
