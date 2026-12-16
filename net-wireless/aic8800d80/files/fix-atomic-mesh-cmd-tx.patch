@@ -1,13 +1,6 @@
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
-@@ -476,16 +476,31 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
-     if(reqcfm) {
-         cmd->flags &= ~RWNX_CMD_FLAG_WAIT_ACK; // we don't need ack any more
-         ret = rwnx_hw->cmd_mgr->queue(rwnx_hw->cmd_mgr, cmd);
-     } else {
- #ifdef AICWF_SDIO_SUPPORT
-         aicwf_set_cmd_tx((void *)(rwnx_hw->sdiodev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
- #else
+@@ -483,1 +483,11 @@
 -        aicwf_set_cmd_tx((void *)(rwnx_hw->usbdev), cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);
 +        /*
 +         * ndo_start_xmit() can reach this path in atomic/softirq context
@@ -20,16 +13,13 @@
 +            rwnx_msg_free(rwnx_hw, msg_params);
 +            rwnx_cmd_free(cmd);
 +        }
- #endif
-     }
- 
+@@ -487,2 +497,6 @@
+-    if(!reqcfm || ret)
+-        rwnx_cmd_free(cmd);//kfree(cmd);
 +#ifdef AICWF_SDIO_SUPPORT
-     if(!reqcfm || ret)
-         rwnx_cmd_free(cmd);//kfree(cmd);
++    if(!reqcfm || ret)
++        rwnx_cmd_free(cmd);//kfree(cmd);
 +#else
 +    if (reqcfm && ret)
 +        rwnx_cmd_free(cmd);
 +#endif
- 
-     return ret;//0;
- }
