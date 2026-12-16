@@ -1,6 +1,6 @@
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
-@@ -64,5 +64,11 @@
+@@ -64,4 +64,11 @@
      cmd->flags |= RWNX_CMD_FLAG_DONE;
      if (cmd->flags & RWNX_CMD_FLAG_NONBLOCK) {
 -        rwnx_cmd_free(cmd);//kfree(cmd);AIDEN
