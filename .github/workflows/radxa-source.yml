@@ -128,7 +128,23 @@ jobs:
           grep -Fq 'rwnx_hw->scanning = 0;' "$scan_main"
           grep -Fq 'rwnx_hw->scanning = 0;' "$scan_tx"
           grep -Fq 'return err;' "$scan_tx"
-          ! grep -A2 -Fq 'if (!ie_req)' "$scan_tx" | grep -Fq 'return -ENOMEM'
+          python3 - "$scan_main" "$scan_tx" <<'PY'
+          import pathlib
+          import sys
+          main = pathlib.Path(sys.argv[1]).read_text()
+          tx = pathlib.Path(sys.argv[2]).read_text()
+          scan = main[main.index("rwnx_hw->scan_request = request;", main.index("static int rwnx_cfg80211_scan")):]
+          scan = scan[:scan.index("\n}")]
+          assert "rwnx_hw->scan_request = NULL;" in scan
+          assert "rwnx_hw->scanning = 0;" in scan
+          start = tx.index("int rwnx_send_scanu_req(")
+          end = tx.index("\nint rwnx_send_scanu_cancel_req", start)
+          handler = tx[start:end]
+          assert "err = -ENOMEM;\n            goto error;" in handler
+          assert "err = -EIO;\n                    goto error;" in handler
+          assert "rwnx_hw->scanning = 0;" in handler
+          assert "return err;" in handler
+          PY
 
       - name: Validate ebuild and source layout
         run: |
