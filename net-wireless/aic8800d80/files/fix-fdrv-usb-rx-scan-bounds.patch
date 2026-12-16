@@ -1,7 +1,7 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
-@@ -584,14 +584,28 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
+@@ -584,11 +584,31 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                  data = buffer->read;
                  pkt_len = (*data | (*(data + 1) << 8));
                  //printk("%s cnt:%d pkt_len:%d \r\n", __func__, cnt, pkt_len);
@@ -37,7 +37,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src
 +                    atomic_dec(&rx_priv->rx_cnt);
 +                    return -EBADE;
 +                }
-@@ -624,8 +638,14 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
+@@ -624,8 +638,15 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                      }
                      memcpy(msg, data, aggr_len + 4);
  
