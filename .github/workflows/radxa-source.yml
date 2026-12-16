@@ -79,6 +79,7 @@ jobs:
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-usb-rx-scan-bounds.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-tx-cfm-length.patch"
+          sed -n '710,750p' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scanu-result-frame-bounds.patch"
           grep -Fq "msg->param_len > pkt_len - offsetof(struct ipc_e2a_msg, param)" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           ! grep -Fq "sizeof(msg->param)" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
