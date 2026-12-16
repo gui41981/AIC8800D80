@@ -38,7 +38,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src
 +                    atomic_dec(&rx_priv->rx_cnt);
 +                    return -EBADE;
 +                }
-@@ -624,8 +638,15 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
+@@ -624,9 +638,19 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                      }
                      memcpy(msg, data, aggr_len + 4);
  
@@ -54,5 +54,9 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src
 +                                     ipc->param_len, aggr_len);
 +                    }
  
-                     if((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
+                     if (((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM) &&
+                         aggr_len == 8)
                          aicwf_usb_host_tx_cfm_handler(&(rx_priv->usbdev->rwnx_hw->usb_env), (u32 *)(msg + 4));
++                    else if ((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
++                        txrx_err("invalid TX confirmation length %u (expected 8)\n",
++                                 aggr_len);
