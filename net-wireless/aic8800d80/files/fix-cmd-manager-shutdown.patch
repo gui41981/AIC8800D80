@@ -1,36 +1,54 @@
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
-@@ -42,10 +42,10 @@ int cmd_mgr_queue_force_defer(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+@@ -75,11 +75,11 @@
+ #endif
+     spin_lock_bh(&cmd_mgr->lock);
+ 
 -    if (cmd_mgr->state == RWNX_CMD_MGR_STATE_CRASHED) {
--        printk(KERN_CRIT"cmd queue crashed\\n");
+-        printk(KERN_CRIT"cmd queue crashed\n");
 -        cmd->result = -EPIPE;
 +    if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
-+        printk(KERN_CRIT"cmd queue is shutting down\\n");
++        printk(KERN_CRIT"cmd queue is shutting down\n");
 +        cmd->result = -ESHUTDOWN;
          spin_unlock_bh(&cmd_mgr->lock);
 -        return -EPIPE;
 +        return -ESHUTDOWN;
-@@ -119,10 +119,10 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
--            if(cmd_mgr->state == RWNX_CMD_MGR_STATE_CRASHED) {
--                AICWFDBG(LOGERROR, "cmd queue crashed\\n");
--                cmd->result = -EPIPE;
-+            if(cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
-+                AICWFDBG(LOGERROR, "cmd queue is shutting down\\n");
-+                cmd->result = -ESHUTDOWN;
-                 spin_unlock_bh(&cmd_mgr->lock);
--                return -EPIPE;
-+                return -ESHUTDOWN;
-@@ -141,10 +141,10 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
--            if (cmd_mgr->state == RWNX_CMD_MGR_STATE_CRASHED) {
--                printk(KERN_CRIT"cmd queue crashed\\n");
--                cmd->result = -EPIPE;
-+            if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
-+                printk(KERN_CRIT"cmd queue is shutting down\\n");
-+                cmd->result = -ESHUTDOWN;
-                 spin_unlock_bh(&cmd_mgr->lock);
--                return -EPIPE;
-+                return -ESHUTDOWN;
-@@ -268,6 +268,10 @@ void cmd_mgr_task_process(struct work_struct *work)
+     }
+ 
+     #ifndef CONFIG_RWNX_FHOST
+@@ -140,11 +140,11 @@
+     if(cmd->e2a_msg != NULL) {
+         do {
+ 			spin_lock_bh(&cmd_mgr->lock);
+-			if(cmd_mgr->state == RWNX_CMD_MGR_STATE_CRASHED) {
+-				AICWFDBG(LOGERROR, "cmd queue crashed\n");
+-				cmd->result = -EPIPE;
++			if(cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
++				AICWFDBG(LOGERROR, "cmd queue is shutting down\n");
++				cmd->result = -ESHUTDOWN;
+ 				spin_unlock_bh(&cmd_mgr->lock);
+-				return -EPIPE;
++				return -ESHUTDOWN;
+ 			}
+             empty = list_empty(&cmd_mgr->cmds);
+             if(!empty) {
+@@ -160,11 +160,11 @@
+         } while(!empty);//wait for cmd queue empty
+     } else {
+ 			spin_lock_bh(&cmd_mgr->lock);
+-			if (cmd_mgr->state == RWNX_CMD_MGR_STATE_CRASHED) {
+-				printk(KERN_CRIT"cmd queue crashed\n");
+-				cmd->result = -EPIPE;
++			if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
++				printk(KERN_CRIT"cmd queue is shutting down\n");
++				cmd->result = -ESHUTDOWN;
+ 				spin_unlock_bh(&cmd_mgr->lock);
+-				return -EPIPE;
++				return -ESHUTDOWN;
+ 		}
+ 	}
+ 
+@@ -354,6 +354,11 @@
          next = NULL;
          spin_lock_bh(&cmd_mgr->lock);
  
@@ -40,9 +58,9 @@
 +        }
 +
          list_for_each_entry(cur, &cmd_mgr->cmds, list) {
-@@ -416,19 +420,27 @@ static void cmd_mgr_drain(struct rwnx_cmd_mgr *cmd_mgr)
-     RWNX_DBG(RWNX_FN_ENTRY_STR);
- 
+             if (cur->flags & RWNX_CMD_FLAG_WAIT_PUSH) { //just judge the first
+                     next = cur;
+@@ -513,16 +518,21 @@
      spin_lock_bh(&cmd_mgr->lock);
      list_for_each_entry_safe(cur, nxt, &cmd_mgr->cmds, list) {
          list_del(&cur->list);
@@ -60,17 +78,19 @@
              complete(&cur->complete);
 +        }
      }
-+    if (cmd_mgr->queue_sz == 0)
-+        rwnx_wakeup_unlock(g_rwnx_plat->usbdev->rwnx_hw->ws_tx);
-     spin_unlock_bh(&cmd_mgr->lock);
+-    spin_unlock_bh(&cmd_mgr->lock);
 -    #if 0
 -    if(cmd_mgr->queue_sz == 0){
--        rwnx_wakeup_unlock(g_rwnx_plat->usbdev->rwnx_hw->ws_tx);
++    if (cmd_mgr->queue_sz == 0)
+         rwnx_wakeup_unlock(g_rwnx_plat->usbdev->rwnx_hw->ws_tx);
 -    }
 -	#endif
++    spin_unlock_bh(&cmd_mgr->lock);
  
  }
-@@ -450,11 +462,25 @@ void rwnx_cmd_mgr_deinit(struct rwnx_cmd_mgr *cmd_mgr)
+ 
+@@ -551,11 +561,25 @@
+ void rwnx_cmd_mgr_deinit(struct rwnx_cmd_mgr *cmd_mgr)
  {
      if(cmd_mgr->print && cmd_mgr->drain){
 +        struct rwnx_cmd *cur;
