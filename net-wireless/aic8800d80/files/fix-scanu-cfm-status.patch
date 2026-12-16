@@ -1,9 +1,14 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
-@@ -656,2 +656,13 @@
+@@ -645,6 +645,17 @@
+ static inline int rwnx_rx_scanu_start_cfm(struct rwnx_hw *rwnx_hw,
+                                           struct rwnx_cmd *cmd,
+                                           struct ipc_e2a_msg *msg)
+ {
 +    struct scanu_start_cfm *cfm = (struct scanu_start_cfm *)msg->param;
 +    bool aborted;
++
      RWNX_DBG(RWNX_FN_ENTRY_STR);
  
 +    /* Do not report a failed firmware scan as a successful empty scan. */
