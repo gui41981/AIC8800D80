@@ -87,7 +87,7 @@ jobs:
           grep -Fq "pkt_len > buffer->len - RX_HWHRD_LEN" "$fdrv_rx"
           grep -Fq "ipc->param_len <= aggr_len - offsetof(struct ipc_e2a_msg, param)" "$fdrv_rx"
           grep -Fq "aggr_len == 8" "$fdrv_rx"
-          grep -Fq 'invalid TX confirmation length %u (expected 8)\\n' "$fdrv_rx"
+          grep -Fq 'invalid TX confirmation length %u (expected 8)\n' "$fdrv_rx"
           grep -Fq "msg->param_len < offsetof(struct scanu_result_ind, payload)" "$fdrv_msg_rx"
           grep -Fq "ind->length > msg->param_len - offsetof(struct scanu_result_ind, payload)" "$fdrv_msg_rx"
           grep -Fq "ind->length < offsetof(struct ieee80211_mgmt, u.probe_resp.variable)" "$fdrv_msg_rx"
@@ -104,9 +104,9 @@ jobs:
           assert "aborted = (cfm->status != 0);" in handler
           assert "info.aborted = aborted;" in handler
           result_start = source.index("static inline int rwnx_rx_scanu_result_ind")
-          result_end = source.find("\\nstatic ", result_start + 1)
+          result_end = source.find("\nstatic ", result_start + 1)
           result_handler = source[result_start:result_end]
-          assert result_handler.count("#ifdef CONFIG_USE_WIRELESS_EXT\\nputbss:\\n#endif") == 1
+          assert result_handler.count("#ifdef CONFIG_USE_WIRELESS_EXT\nputbss:\n#endif") == 1
           assert result_handler.count("goto putbss;") == 2
           assert "cfg80211_put_bss" in result_handler
           scan_tx = pathlib.Path("source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c").read_text()
@@ -208,7 +208,7 @@ jobs:
                   f"{hashlib.sha512(data).hexdigest()}"
               )
           if missing:
-              print("\\n".join(missing))
+              print("\n".join(missing))
               raise SystemExit("Manifest entries are missing")
           PY
 
