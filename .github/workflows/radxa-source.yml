@@ -84,6 +84,7 @@ jobs:
           ! grep -Fq "sizeof(msg->param)" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           grep -Fq "rwnx_rx_handle_msg(rx_priv->usbdev, msg);" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           fdrv_rx=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+          fdrv_msg_rx=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
           grep -Fq "pkt_len > buffer->len - RX_HWHRD_LEN" "$fdrv_rx"
           grep -Fq "ipc->param_len <= aggr_len - offsetof(struct ipc_e2a_msg, param)" "$fdrv_rx"
           grep -Fq "aggr_len == 8" "$fdrv_rx"
