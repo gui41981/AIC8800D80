@@ -1,10 +1,10 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
-@@ -587,8 +587,27 @@
+@@ -587,8 +587,28 @@
 -#ifndef CONFIG_USB_RX_REASSEMBLE
 -                if (pkt_len > buffer->len) {
--                    AICWFDBG(LOGERROR, "%s pkt_len:%d buffer->len:%d\\r\\n", __func__, pkt_len, buffer->len);
+-                    AICWFDBG(LOGERROR, "%s pkt_len:%d buffer->len:%d\r\n", __func__, pkt_len, buffer->len);
 -                    aicwf_prealloc_rxbuff_free(buffer, &rx_priv->rxbuff_lock);
 -                    atomic_dec(&rx_priv->rx_cnt);
 -                    return -EBADE;
@@ -15,7 +15,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src
 +                 * message; data lengths exclude the fixed RX hardware header.
 +                 */
 +                if (buffer->len < 4) {
-+                    txrx_err("truncated USB RX header: %u bytes\\n", buffer->len);
++                    txrx_err("truncated USB RX header: %u bytes\n", buffer->len);
 +                    aicwf_prealloc_rxbuff_free(buffer, &rx_priv->rxbuff_lock);
 +                    atomic_dec(&rx_priv->rx_cnt);
 +                    return -EBADE;
@@ -24,7 +24,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src
 +                    if (pkt_len < offsetof(struct ipc_e2a_msg, param) ||
 +                        pkt_len > buffer->len - 4 ||
 +                        roundup((size_t)pkt_len, RX_ALIGNMENT) > buffer->len - 4) {
-+                        txrx_err("invalid USB IPC frame length %u (remaining %u)\\n",
++                        txrx_err("invalid USB IPC frame length %u (remaining %u)\n",
 +                                 pkt_len, buffer->len);
 +                        aicwf_prealloc_rxbuff_free(buffer, &rx_priv->rxbuff_lock);
 +                        atomic_dec(&rx_priv->rx_cnt);
@@ -32,7 +32,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src
 +                    }
 +                } else if (buffer->len < RX_HWHRD_LEN ||
 +                           pkt_len > buffer->len - RX_HWHRD_LEN) {
-+                    txrx_err("invalid USB data frame length %u (remaining %u)\\n",
++                    txrx_err("invalid USB data frame length %u (remaining %u)\n",
 +                             pkt_len, buffer->len);
 +                    aicwf_prealloc_rxbuff_free(buffer, &rx_priv->rxbuff_lock);
 +                    atomic_dec(&rx_priv->rx_cnt);
