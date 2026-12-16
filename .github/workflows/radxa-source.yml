@@ -77,6 +77,9 @@ jobs:
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-serialize.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-cmd-tx-mutex.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scanu-cfm-status.patch"
+          grep -Fq "aborted = (cfm->status != 0);" source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
+          grep -Fq "info.aborted = aborted;" source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
 
       - name: Validate ebuild and source layout
@@ -88,6 +91,7 @@ jobs:
           grep -Fq 'CONFIG_PREALLOC_RX_SKB=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r1.ebuild
           grep -Fq 'CONFIG_PREALLOC_TXQ=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r1.ebuild
           grep -Fq 'fix-usb-probe-lifecycle.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r5.ebuild
+          grep -Fq 'fix-scanu-cfm-status.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r18.ebuild
           grep -Fq 'ret = PTR_ERR(bus_if->busrx_thread);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
           grep -Fq 'vfree(usb_dev->usb_rx_buf);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
           test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
