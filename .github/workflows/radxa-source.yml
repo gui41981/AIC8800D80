@@ -76,6 +76,7 @@ jobs:
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-serialize.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-cmd-tx-mutex.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-atomic-mesh-cmd-tx.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-cmd-manager-shutdown.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-usb-rx-scan-bounds.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-tx-cfm-length.patch"
@@ -196,6 +197,17 @@ jobs:
           ! grep -Fq 'cmd->result = tx_ret;' "$cmds"
           ! grep -Fq 'complete(&cmd->complete);' "$cmds"
           python3 -m py_compile "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.py"
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c").read_text()
+          assert "cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED" in source
+          assert "cancel_work_sync(&cmd_mgr->cmdWork);" in source
+          assert source.index("cancel_work_sync(&cmd_mgr->cmdWork);") < source.index("cmd_mgr->drain(cmd_mgr);")
+          assert "if (cmd_mgr->queue_sz > 0)" in source
+          assert "kfree(cur->a2e_msg);" in source
+          assert "rwnx_cmd_free(cur);" in source
+          assert "cmd_mgr->state = RWNX_CMD_MGR_STATE_DEINIT;" in source
+          PY
 
       - name: Build Radxa RF test binaries
         run: |
