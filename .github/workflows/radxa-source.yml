@@ -93,8 +93,17 @@ jobs:
           grep -Fq "ind->length < offsetof(struct ieee80211_mgmt, u.probe_resp.variable)" "$fdrv_msg_rx"
           ! grep -Fq "rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, msg);" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scanu-cfm-status.patch"
-          grep -Fq "aborted = (cfm->status != 0);" source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
-          grep -Fq "info.aborted = aborted;" source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
+          python3 - "$fdrv_msg_rx" <<'PY'
+          import pathlib
+          import sys
+          source = pathlib.Path(sys.argv[1]).read_text()
+          start = source.index("static inline int rwnx_rx_scanu_start_cfm")
+          end = source.index("static inline int rwnx_rx_scanu_result_ind", start)
+          handler = source[start:end]
+          assert "struct scanu_start_cfm *cfm" in handler
+          assert "aborted = (cfm->status != 0);" in handler
+          assert "info.aborted = aborted;" in handler
+          PY
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
 
       - name: Validate ebuild and source layout
