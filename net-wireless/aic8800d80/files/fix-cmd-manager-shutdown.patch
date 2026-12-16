@@ -1,0 +1,99 @@
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+@@ -42,10 +42,10 @@ int cmd_mgr_queue_force_defer(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+-    if (cmd_mgr->state == RWNX_CMD_MGR_STATE_CRASHED) {
+-        printk(KERN_CRIT"cmd queue crashed\\n");
+-        cmd->result = -EPIPE;
++    if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
++        printk(KERN_CRIT"cmd queue is shutting down\\n");
++        cmd->result = -ESHUTDOWN;
+         spin_unlock_bh(&cmd_mgr->lock);
+-        return -EPIPE;
++        return -ESHUTDOWN;
+@@ -119,10 +119,10 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+-            if(cmd_mgr->state == RWNX_CMD_MGR_STATE_CRASHED) {
+-                AICWFDBG(LOGERROR, "cmd queue crashed\\n");
+-                cmd->result = -EPIPE;
++            if(cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
++                AICWFDBG(LOGERROR, "cmd queue is shutting down\\n");
++                cmd->result = -ESHUTDOWN;
+                 spin_unlock_bh(&cmd_mgr->lock);
+-                return -EPIPE;
++                return -ESHUTDOWN;
+@@ -141,10 +141,10 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+-            if (cmd_mgr->state == RWNX_CMD_MGR_STATE_CRASHED) {
+-                printk(KERN_CRIT"cmd queue crashed\\n");
+-                cmd->result = -EPIPE;
++            if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
++                printk(KERN_CRIT"cmd queue is shutting down\\n");
++                cmd->result = -ESHUTDOWN;
+                 spin_unlock_bh(&cmd_mgr->lock);
+-                return -EPIPE;
++                return -ESHUTDOWN;
+@@ -268,6 +268,10 @@ void cmd_mgr_task_process(struct work_struct *work)
+         next = NULL;
+         spin_lock_bh(&cmd_mgr->lock);
+ 
++        if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
++            spin_unlock_bh(&cmd_mgr->lock);
++            break;
++        }
++
+         list_for_each_entry(cur, &cmd_mgr->cmds, list) {
+@@ -416,19 +420,27 @@ static void cmd_mgr_drain(struct rwnx_cmd_mgr *cmd_mgr)
+     RWNX_DBG(RWNX_FN_ENTRY_STR);
+ 
+     spin_lock_bh(&cmd_mgr->lock);
+     list_for_each_entry_safe(cur, nxt, &cmd_mgr->cmds, list) {
+         list_del(&cur->list);
+-        //cmd_mgr->queue_sz--;
+-        if (!(cur->flags & RWNX_CMD_FLAG_NONBLOCK))
++        if (cmd_mgr->queue_sz > 0)
++            cmd_mgr->queue_sz--;
++        if ((cur->flags & RWNX_CMD_FLAG_WAIT_PUSH) ||
++            (cur->flags & RWNX_CMD_FLAG_NONBLOCK)) {
++            kfree(cur->a2e_msg);
++            rwnx_cmd_free(cur);
++        } else {
++            cur->result = -ESHUTDOWN;
++            cur->flags |= RWNX_CMD_FLAG_DONE;
+             complete(&cur->complete);
++        }
+     }
++    if (cmd_mgr->queue_sz == 0)
++        rwnx_wakeup_unlock(g_rwnx_plat->usbdev->rwnx_hw->ws_tx);
+     spin_unlock_bh(&cmd_mgr->lock);
+-    #if 0
+-    if(cmd_mgr->queue_sz == 0){
+-        rwnx_wakeup_unlock(g_rwnx_plat->usbdev->rwnx_hw->ws_tx);
+-    }
+-	#endif
+ 
+ }
+@@ -450,11 +462,25 @@ void rwnx_cmd_mgr_deinit(struct rwnx_cmd_mgr *cmd_mgr)
+ {
+     if(cmd_mgr->print && cmd_mgr->drain){
++        struct rwnx_cmd *cur;
++
++        spin_lock_bh(&cmd_mgr->lock);
++        cmd_mgr->state = RWNX_CMD_MGR_STATE_DEINIT;
++        list_for_each_entry(cur, &cmd_mgr->cmds, list) {
++            if (!(cur->flags & RWNX_CMD_FLAG_NONBLOCK)) {
++                cur->result = -ESHUTDOWN;
++                cur->flags |= RWNX_CMD_FLAG_DONE;
++                complete(&cur->complete);
++            }
++        }
++        spin_unlock_bh(&cmd_mgr->lock);
++
++        cancel_work_sync(&cmd_mgr->cmdWork);
+         cmd_mgr->print(cmd_mgr);
+         cmd_mgr->drain(cmd_mgr);
+         cmd_mgr->print(cmd_mgr);
+-        flush_workqueue(cmd_mgr->cmd_wq);
+-        destroy_workqueue(cmd_mgr->cmd_wq);
++        if (cmd_mgr->cmd_wq)
++            destroy_workqueue(cmd_mgr->cmd_wq);
+         memset(cmd_mgr, 0, sizeof(*cmd_mgr));
+     }
+ }
