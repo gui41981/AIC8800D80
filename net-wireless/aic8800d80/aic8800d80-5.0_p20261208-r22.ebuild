@@ -186,6 +186,7 @@ eapply "${FILESDIR}/usb-async-cmd-serialize.patch"
     grep -Fq 'int aicwf_set_cmd_tx(void *dev, struct lmac_msg *msg, uint len);' "${fdrv_cmds_h}" || die "FDRV command TX prototype was not changed"
     eapply "${FILESDIR}/fix-usb-rx-scan-bounds.patch"
     eapply "${FILESDIR}/fix-fdrv-usb-rx-scan-bounds.patch"
+    eapply "${FILESDIR}/fix-fdrv-tx-cfm-length.patch"
     eapply "${FILESDIR}/fix-scanu-cfm-status.patch"
     eapply "${FILESDIR}/fix-scan-command-ownership.patch"
     eapply_user
