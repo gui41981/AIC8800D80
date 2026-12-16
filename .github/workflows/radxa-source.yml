@@ -103,6 +103,13 @@ jobs:
           assert "struct scanu_start_cfm *cfm" in handler
           assert "aborted = (cfm->status != 0);" in handler
           assert "info.aborted = aborted;" in handler
+          scan_tx = pathlib.Path("source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c").read_text()
+          assert "rwnx_send_msg(rwnx_hw, req, 1,  SCANU_START_CFM_ADDTIONAL, NULL)" in scan_tx
+          table_start = source.index("static msg_cb_fct scan_hdlrs")
+          table_end = source.index("};", table_start)
+          scan_table = source[table_start:table_end]
+          assert "[MSG_I(SCANU_START_CFM)]" in scan_table
+          assert "SCANU_START_CFM_ADDTIONAL" not in scan_table
           PY
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
 
