@@ -1,0 +1,11 @@
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+@@ -631,2 +631,5 @@
+-                    if((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
++                    if (((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM) &&
++                        aggr_len == 8)
+                         aicwf_usb_host_tx_cfm_handler(&(rx_priv->usbdev->rwnx_hw->usb_env), (u32 *)(msg + 4));
++                    else if ((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
++                        txrx_err("invalid TX confirmation length %u (expected 8)\\n",
++                                 aggr_len);
