@@ -134,6 +134,8 @@ jobs:
           assert "aicwf_set_cmd_tx((void *)(rwnx_hw->usbdev)" not in function
           assert "#ifdef AICWF_SDIO_SUPPORT" in function
           assert "if (reqcfm && ret)" in function
+          assert "rwnx_msg_free(rwnx_hw, msg_params);" in function
+          assert "rwnx_cmd_free(cmd);" in function
           assert "if (!reqcfm || ret)" in function
           PY
 
