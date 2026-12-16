@@ -79,8 +79,6 @@ jobs:
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-usb-rx-scan-bounds.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-tx-cfm-length.patch"
-          sed -n '710,750p' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
-          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scanu-result-frame-bounds.patch"
           grep -Fq "msg->param_len > pkt_len - offsetof(struct ipc_e2a_msg, param)" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           ! grep -Fq "sizeof(msg->param)" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           grep -Fq "rwnx_rx_handle_msg(rx_priv->usbdev, msg);" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
@@ -90,9 +88,9 @@ jobs:
           grep -Fq "ipc->param_len <= aggr_len - offsetof(struct ipc_e2a_msg, param)" "$fdrv_rx"
           grep -Fq "aggr_len == 8" "$fdrv_rx"
           grep -Fq "invalid TX confirmation length" "$fdrv_rx"
-          grep -Fq "truncated SCANU_RESULT_IND" "$fdrv_msg_rx"
-          grep -Fq "ind->length > msg->param_len - result_hdr_len" "$fdrv_msg_rx"
-          grep -Fq "ind->length < frame_hdr_len" "$fdrv_msg_rx"
+          grep -Fq "msg->param_len < offsetof(struct scanu_result_ind, payload)" "$fdrv_msg_rx"
+          grep -Fq "ind->length > msg->param_len - offsetof(struct scanu_result_ind, payload)" "$fdrv_msg_rx"
+          grep -Fq "ind->length < offsetof(struct ieee80211_mgmt, u.probe_resp.variable)" "$fdrv_msg_rx"
           ! grep -Fq "rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, msg);" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scanu-cfm-status.patch"
           grep -Fq "aborted = (cfm->status != 0);" source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
