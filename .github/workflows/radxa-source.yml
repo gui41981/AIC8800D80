@@ -77,9 +77,13 @@ jobs:
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-serialize.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-cmd-tx-mutex.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-usb-rx-scan-bounds.patch"
           grep -Fq "msg->param_len > pkt_len - offsetof(struct ipc_e2a_msg, param)" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           ! grep -Fq "sizeof(msg->param)" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           grep -Fq "rwnx_rx_handle_msg(rx_priv->usbdev, msg);" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
+          fdrv_rx=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
+          grep -Fq "pkt_len > buffer->len - RX_HWHRD_LEN" "$fdrv_rx"
+          grep -Fq "ipc->param_len <= aggr_len - offsetof(struct ipc_e2a_msg, param)" "$fdrv_rx"
           ! grep -Fq "rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, msg);" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scanu-cfm-status.patch"
           grep -Fq "aborted = (cfm->status != 0);" source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
@@ -97,6 +101,7 @@ jobs:
           grep -Fq 'fix-usb-probe-lifecycle.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r5.ebuild
           grep -Fq 'fix-scanu-cfm-status.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r18.ebuild
           grep -Fq 'fix-usb-rx-scan-bounds.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r20.ebuild
+          grep -Fq 'fix-fdrv-usb-rx-scan-bounds.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r21.ebuild
           grep -Fq 'ret = PTR_ERR(bus_if->busrx_thread);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
           grep -Fq 'vfree(usb_dev->usb_rx_buf);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
           test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
