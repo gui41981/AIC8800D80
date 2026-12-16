@@ -72,4 +72,24 @@ handler = handler.replace(
     1,
 )
 
-path.write_text(source[:start] + handler + source[end:])
+source = source[:start] + handler + source[end:]
+
+# The putbss label is only targeted by Wireless Extensions goto sites.
+# Keep cfg80211_put_bss() unconditional, but guard the label itself.
+result_start = source.index("static inline int rwnx_rx_scanu_result_ind(")
+result_end = source.find("\\nstatic ", result_start + 1)
+if result_end < 0:
+    result_end = len(source)
+result_handler = source[result_start:result_end]
+label = "\\nputbss:\\n"
+if result_handler.count(label) != 1:
+    raise SystemExit("cannot uniquely locate scan-result putbss label")
+if result_handler.count("goto putbss;") != 2:
+    raise SystemExit("unexpected scan-result putbss goto count")
+result_handler = result_handler.replace(
+    label,
+    "\\n#ifdef CONFIG_USE_WIRELESS_EXT\\nputbss:\\n#endif\\n",
+    1,
+)
+source = source[:result_start] + result_handler + source[result_end:]
+path.write_text(source)
