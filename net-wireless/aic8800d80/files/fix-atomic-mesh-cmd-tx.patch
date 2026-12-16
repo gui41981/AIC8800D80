@@ -13,7 +13,7 @@
 +            rwnx_msg_free(rwnx_hw, msg_params);
 +            rwnx_cmd_free(cmd);
 +        }
-@@ -487,2 +497,6 @@
+@@ -487,2 +497,7 @@
 -    if(!reqcfm || ret)
 -        rwnx_cmd_free(cmd);//kfree(cmd);
 +#ifdef AICWF_SDIO_SUPPORT
