@@ -1,19 +1,26 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c
-@@ -645,6 +645,17 @@
+@@ -645,13 +645,24 @@
  static inline int rwnx_rx_scanu_start_cfm(struct rwnx_hw *rwnx_hw,
                                            struct rwnx_cmd *cmd,
                                            struct ipc_e2a_msg *msg)
  {
++
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0)
++            struct cfg80211_scan_info info = {
++                .aborted = false,
++            };
++#endif
++
 +    struct scanu_start_cfm *cfm = (struct scanu_start_cfm *)msg->param;
 +    bool aborted;
 +
-     RWNX_DBG(RWNX_FN_ENTRY_STR);
++    RWNX_DBG(RWNX_FN_ENTRY_STR);
  
 +    /* Do not report a failed firmware scan as a successful empty scan. */
 +    if (msg->param_len < sizeof(*cfm)) {
-+        AICWFDBG(LOGERROR, "%s: short SCANU_START_CFM (%u bytes)\\n",
++        AICWFDBG(LOGERROR, "%s: short SCANU_START_CFM (%u bytes)\n",
 +                 __func__, msg->param_len);
 +        aborted = true;
 +    } else {
