@@ -135,7 +135,7 @@ jobs:
           assert "if (reqcfm && ret)" in function
           assert "rwnx_msg_free(rwnx_hw, msg_params);" in function
           assert "rwnx_cmd_free(cmd);" in function
-          assert "if (!reqcfm || ret)" in function
+          assert "if(!reqcfm || ret)" in function
           PY
 
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
