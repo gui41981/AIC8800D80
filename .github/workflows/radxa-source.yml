@@ -78,6 +78,7 @@ jobs:
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-cmd-tx-mutex.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-scan-bounds.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-usb-rx-scan-bounds.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-tx-cfm-length.patch"
           grep -Fq "msg->param_len > pkt_len - offsetof(struct ipc_e2a_msg, param)" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           ! grep -Fq "sizeof(msg->param)" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           grep -Fq "rwnx_rx_handle_msg(rx_priv->usbdev, msg);" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
