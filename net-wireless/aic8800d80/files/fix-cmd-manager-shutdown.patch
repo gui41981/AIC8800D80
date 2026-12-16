@@ -60,9 +60,17 @@
          list_for_each_entry(cur, &cmd_mgr->cmds, list) {
              if (cur->flags & RWNX_CMD_FLAG_WAIT_PUSH) { //just judge the first
                      next = cur;
-@@ -513,16 +518,21 @@
+@@ -507,22 +512,29 @@
+ static void cmd_mgr_drain(struct rwnx_cmd_mgr *cmd_mgr)
+ {
+     struct rwnx_cmd *cur, *nxt;
++    bool drained = false;
+ 
+     RWNX_DBG(RWNX_FN_ENTRY_STR);
+ 
      spin_lock_bh(&cmd_mgr->lock);
      list_for_each_entry_safe(cur, nxt, &cmd_mgr->cmds, list) {
++        drained = true;
          list_del(&cur->list);
 -        //cmd_mgr->queue_sz--;
 -        if (!(cur->flags & RWNX_CMD_FLAG_NONBLOCK))
@@ -81,7 +89,7 @@
 -    spin_unlock_bh(&cmd_mgr->lock);
 -    #if 0
 -    if(cmd_mgr->queue_sz == 0){
-+    if (cmd_mgr->queue_sz == 0)
++    if (drained && cmd_mgr->queue_sz == 0)
          rwnx_wakeup_unlock(g_rwnx_plat->usbdev->rwnx_hw->ws_tx);
 -    }
 -	#endif
@@ -89,7 +97,7 @@
  
  }
  
-@@ -551,11 +561,25 @@
+@@ -551,11 +563,25 @@
  void rwnx_cmd_mgr_deinit(struct rwnx_cmd_mgr *cmd_mgr)
  {
      if(cmd_mgr->print && cmd_mgr->drain){
