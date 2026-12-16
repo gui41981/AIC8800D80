@@ -135,8 +135,7 @@ src_prepare() {
         "${usb_rx}"
 
         eapply "${FILESDIR}/fix-usb-probe-lifecycle.patch"
-eapply "${FILESDIR}/usb-async-cmd-workqueue.patch"
-    eapply "${FILESDIR}/usb-async-cmd-error-cleanup.patch"
+eapply "${FILESDIR}/usb-async-cmd-worker-only.patch"
 eapply "${FILESDIR}/usb-async-cmd-serialize.patch"
     eapply "${FILESDIR}/usb-cmd-tx-mutex.patch"
     # Defer fire-and-forget firmware commands to cmd_wq; ndo_start_xmit may be atomic.
