@@ -16,6 +16,10 @@
 +         */
 +        cmd->flags |= RWNX_CMD_FLAG_NONBLOCK;
 +        ret = cmd_mgr_queue_force_defer(rwnx_hw->cmd_mgr, cmd);
++        if (ret) {
++            rwnx_msg_free(rwnx_hw, msg_params);
++            rwnx_cmd_free(cmd);
++        }
  #endif
      }
  
