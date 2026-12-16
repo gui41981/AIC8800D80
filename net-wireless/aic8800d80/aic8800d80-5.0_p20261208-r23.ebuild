@@ -187,7 +187,7 @@ eapply "${FILESDIR}/usb-async-cmd-serialize.patch"
     eapply "${FILESDIR}/fix-usb-rx-scan-bounds.patch"
     eapply "${FILESDIR}/fix-fdrv-usb-rx-scan-bounds.patch"
     eapply "${FILESDIR}/fix-fdrv-tx-cfm-length.patch"
-    eapply "${FILESDIR}/fix-scanu-cfm-status.patch"
+    python3 "${FILESDIR}/fix-scanu-cfm-status.py" "${S}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c"
     eapply "${FILESDIR}/fix-scan-command-ownership.patch"
     eapply_user
 }
