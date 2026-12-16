@@ -1,0 +1,21 @@
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
+@@ -382,6 +382,21 @@
+             aicwf_set_cmd_tx((void *)(usbdev), next->a2e_msg, sizeof(struct lmac_msg) + next->a2e_msg->param_len);
+ #endif
+             kfree(next->a2e_msg);
++            if (next->flags & RWNX_CMD_FLAG_NONBLOCK) {
++                spin_lock_bh(&cmd_mgr->lock);
++                list_del(&next->list);
++                cmd_mgr->queue_sz--;
++                if (cmd_mgr->queue_sz == 0) {
++                    #ifdef AICWF_SDIO_SUPPORT
++                    rwnx_wakeup_unlock(sdiodev->rwnx_hw->ws_tx);
++                    #else
++                    rwnx_wakeup_unlock(usbdev->rwnx_hw->ws_tx);
++                    #endif
++                }
++                spin_unlock_bh(&cmd_mgr->lock);
++                rwnx_cmd_free(next);
++                continue;
++            }
