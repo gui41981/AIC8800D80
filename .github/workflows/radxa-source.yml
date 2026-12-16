@@ -104,7 +104,7 @@ jobs:
           assert "struct scanu_start_cfm *cfm" in handler
           assert "aborted = (cfm->status != 0);" in handler
           assert "info.aborted = aborted;" in handler
-          assert r"short SCANU_START_CFM (%u bytes)\\n" in handler
+          assert r"short SCANU_START_CFM (%u bytes)\n" in handler
           assert "short SCANU_START_CFM (%u bytes)\n" not in handler
           result_start = source.index("static inline int rwnx_rx_scanu_result_ind")
           result_end = source.find("\nstatic ", result_start + 1)
