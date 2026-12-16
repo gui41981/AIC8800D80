@@ -93,6 +93,7 @@ jobs:
           grep -Fq "ind->length < offsetof(struct ieee80211_mgmt, u.probe_resp.variable)" "$fdrv_msg_rx"
           ! grep -Fq "rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, msg);" source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aic_txrxif.c
           python3 net-wireless/aic8800d80/files/fix-scanu-cfm-status.py "$fdrv_msg_rx"
+          python3 -m py_compile net-wireless/aic8800d80/files/fix-scanu-cfm-status.py
           python3 - "$fdrv_msg_rx" <<'PY'
           import pathlib
           import sys
@@ -103,6 +104,8 @@ jobs:
           assert "struct scanu_start_cfm *cfm" in handler
           assert "aborted = (cfm->status != 0);" in handler
           assert "info.aborted = aborted;" in handler
+          assert r"short SCANU_START_CFM (%u bytes)\\n" in handler
+          assert "short SCANU_START_CFM (%u bytes)\n" not in handler
           result_start = source.index("static inline int rwnx_rx_scanu_result_ind")
           result_end = source.find("\nstatic ", result_start + 1)
           result_handler = source[result_start:result_end]
