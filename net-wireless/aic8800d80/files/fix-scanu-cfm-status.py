@@ -47,7 +47,7 @@ validation = (
     "\n"
     "    /* Do not report a failed firmware scan as a successful empty scan. */\n"
     "    if (msg->param_len < sizeof(*cfm)) {\n"
-    "        AICWFDBG(LOGERROR, \"%s: short SCANU_START_CFM (%u bytes)\n\",\n"
+    "        AICWFDBG(LOGERROR, \"%s: short SCANU_START_CFM (%u bytes)\\n,\n"
     "                 __func__, msg->param_len);\n"
     "        aborted = true;\n"
     "    } else {\n"
