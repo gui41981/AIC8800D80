@@ -87,7 +87,7 @@ jobs:
           grep -Fq "pkt_len > buffer->len - RX_HWHRD_LEN" "$fdrv_rx"
           grep -Fq "ipc->param_len <= aggr_len - offsetof(struct ipc_e2a_msg, param)" "$fdrv_rx"
           grep -Fq "aggr_len == 8" "$fdrv_rx"
-          grep -Fq "invalid TX confirmation length %u (expected 8)\\n", "$fdrv_rx"
+          grep -Fq 'invalid TX confirmation length %u (expected 8)\\n' "$fdrv_rx"
           grep -Fq "msg->param_len < offsetof(struct scanu_result_ind, payload)" "$fdrv_msg_rx"
           grep -Fq "ind->length > msg->param_len - offsetof(struct scanu_result_ind, payload)" "$fdrv_msg_rx"
           grep -Fq "ind->length < offsetof(struct ieee80211_mgmt, u.probe_resp.variable)" "$fdrv_msg_rx"
