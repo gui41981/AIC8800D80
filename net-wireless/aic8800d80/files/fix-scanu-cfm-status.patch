@@ -6,17 +6,17 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_rx.c b/src/
                                            struct rwnx_cmd *cmd,
                                            struct ipc_e2a_msg *msg)
  {
-+
-+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0)
-+            struct cfg80211_scan_info info = {
-+                .aborted = false,
-+            };
-+#endif
-+
+ 
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0)
+ 			struct cfg80211_scan_info info = {
+ 				.aborted = false,
+ 			};
+ #endif
+ 
 +    struct scanu_start_cfm *cfm = (struct scanu_start_cfm *)msg->param;
 +    bool aborted;
 +
-+    RWNX_DBG(RWNX_FN_ENTRY_STR);
+     RWNX_DBG(RWNX_FN_ENTRY_STR);
  
 +    /* Do not report a failed firmware scan as a successful empty scan. */
 +    if (msg->param_len < sizeof(*cfm)) {
