@@ -1,7 +1,7 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
-@@ -3365,6 +3365,14 @@ static int rwnx_cfg80211_sched_scan_start(struct wiphy *wiphy,
+@@ -3365,8 +3365,16 @@ static int rwnx_cfg80211_sched_scan_start(struct wiphy *wiphy,
          return -EBUSY;
      }
  
@@ -20,7 +20,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
 +    }
      scan_request->n_channels = request->n_channels;
      scan_request->n_ssids = request->n_match_sets;
-@@ -3386,14 +3394,12 @@ static int rwnx_cfg80211_sched_scan_start(struct wiphy *wiphy,
+@@ -3386,18 +3394,16 @@ static int rwnx_cfg80211_sched_scan_start(struct wiphy *wiphy,
  
      for(index = 0; index < scan_request->n_ssids; index++){
 -        memset(scan_request->ssids[index].ssid, 0, IEEE80211_MAX_SSID_LEN);
@@ -44,7 +44,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
  		scan_request->channels[index] = request->channels[index];
  
          AICWFDBG(LOGDEBUG, "%s scan_request->channels[%d]:%d \r\n", __func__,
-@@ -3411,12 +3417,18 @@ static int rwnx_cfg80211_sched_scan_start(struct wiphy *wiphy,
+@@ -3411,13 +3417,19 @@ static int rwnx_cfg80211_sched_scan_start(struct wiphy *wiphy,
 -    rwnx_hw->is_sched_scan = true;
 -
      if(rwnx_hw->scanning){
