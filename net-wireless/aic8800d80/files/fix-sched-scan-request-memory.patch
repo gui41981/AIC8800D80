@@ -36,22 +36,32 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
              scan_request->ssids[index].ssid, scan_request->ssids[index].ssid_len);
      }
  
-     for(index = 0;index < scan_request->n_channels; index++){
-+        if (!request->channels[index]) {
-+            ret = -EINVAL;
-+            goto error;
-+        }
-         scan_request->channels[index] = request->channels[index];
+ 	for(index = 0;index < scan_request->n_channels; index++){
++		if (!request->channels[index]) {
++			ret = -EINVAL;
++			goto error;
++		}
+ 		scan_request->channels[index] = request->channels[index];
  
          AICWFDBG(LOGDEBUG, "%s scan_request->channels[%d]:%d \r\n", __func__,
-@@ -3424,13 +3438,21 @@ static int rwnx_cfg80211_sched_scan_start(struct wiphy *wiphy,
-     }else{
-         ret = rwnx_cfg80211_scan(wiphy, scan_request);
+@@ -3424,13 +3428,22 @@ static int rwnx_cfg80211_sched_scan_start(struct wiphy *wiphy,
+-    rwnx_hw->is_sched_scan = true;
+-
+     if(rwnx_hw->scanning){
+         AICWFDBG(LOGERROR, "%s scanning, about it", __func__);
+-        kfree(scan_request);
+-        return -EBUSY;
+-    }else{
+-        ret = rwnx_cfg80211_scan(wiphy, scan_request);
++        ret = -EBUSY;
++        goto error;
      }
++    rwnx_hw->is_sched_scan = true;
++    ret = rwnx_cfg80211_scan(wiphy, scan_request);
 +    if (ret)
 +        goto error;
  
--    return ret;
+-	return ret;
 +    return 0;
 +error:
 +    rwnx_hw->is_sched_scan = false;
