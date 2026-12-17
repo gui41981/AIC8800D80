@@ -1,23 +1,14 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
-@@ -2916,10 +2916,16 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
+@@ -1,5 +1,7 @@
  	if (rwnx_hw->scanning) {
--		AICWFDBG(LOGERROR, "%s is scanning, abort\n", __func__);
-+		/*
-+		 * cfg80211 serializes scan requests for this wiphy. Reaching this
-+		 * callback means the previous request is no longer active there;
-+		 * the driver's busy flag and request pointer are stale.
-+		 */
-+		AICWFDBG(LOGERROR, "%s: clearing stale scan state before new request\n",
-+			 __func__);
-+		rwnx_hw->scan_request = NULL;
-+		rwnx_hw->scanning = 0;
+ 		AICWFDBG(LOGERROR, "%s is scanning, abort\n", __func__);
++        rwnx_hw->scan_request = NULL;
++        rwnx_hw->scanning = 0;
      #if 0//AIDEN test
  		error =  rwnx_send_scanu_cancel_req(rwnx_hw, NULL);
  		if (error)
- 			return error;
- 		msleep(150);
-     #endif
+@@ -7,1 +9,0 @@
 -        return -EBUSY;
  	}
