@@ -1,7 +1,7 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
-@@ -1,5 +1,7 @@
+@@ -2916,10 +2916,11 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
  	if (rwnx_hw->scanning) {
  		AICWFDBG(LOGERROR, "%s is scanning, abort\n", __func__);
 +        rwnx_hw->scan_request = NULL;
@@ -9,6 +9,8 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
      #if 0//AIDEN test
  		error =  rwnx_send_scanu_cancel_req(rwnx_hw, NULL);
  		if (error)
-@@ -7,1 +9,0 @@
+ 			return error;
+ 		msleep(150);
+     #endif
 -        return -EBUSY;
  	}
