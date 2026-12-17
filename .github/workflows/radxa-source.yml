@@ -141,6 +141,17 @@ jobs:
           PY
 
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-stale-scan-busy.patch"
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c").read_text()
+          start = source.index("static int rwnx_cfg80211_scan")
+          end = source.index("\nstatic ", start + 1)
+          scan = source[start:end]
+          assert "rwnx_hw->scan_request = NULL;" in scan
+          assert "rwnx_hw->scanning = 0;" in scan
+          assert "return -EBUSY;" not in scan
+          PY
 
 
       - name: Validate ebuild and source layout
@@ -159,6 +170,7 @@ jobs:
           grep -Fq 'fix-atomic-mesh-cmd-tx.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r28.ebuild
           grep -Fq 'fix-cmd-manager-shutdown.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r29.ebuild
           grep -Fq 'fix-nonblock-cmd-lifetime.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r30.ebuild
+          grep -Fq 'fix-stale-scan-busy.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r32.ebuild
           grep -Fq 'ret = PTR_ERR(bus_if->busrx_thread);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
           grep -Fq 'vfree(usb_dev->usb_rx_buf);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
           test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
