@@ -97,14 +97,14 @@ new_timeout = '''            cmd_dump(cmd);
 c = once(c, old_timeout, new_timeout, "immediate timeout ownership")
 
 # The ordinary completion path must return shutdown/interruption errors to its caller.
-c = once(c, '\\t\\t\\tlist_del(&cmd->list);\\n\\t\\t\\tcmd_mgr->queue_sz--;',
-         '\\t\\t\\tret = cmd->result;\\n\\t\\t\\tlist_del_init(&cmd->list);\\n\\t\\t\\tcmd_mgr->queue_sz--;',
+c = once(c, '\t\t\tlist_del(&cmd->list);\n\t\t\tcmd_mgr->queue_sz--;',
+         '\t\t\tret = cmd->result;\n\t\t\tlist_del_init(&cmd->list);\n\t\t\tcmd_mgr->queue_sz--;',
          "immediate completion result ownership")
-c = once(c, '\\t\\t\\trwnx_cmd_free(cmd);//kfree(cmd);AIDEN',
-         '\\t\\t\\tif (!ret)\\n\\t\\t\\t\\trwnx_cmd_free(cmd);//kfree(cmd);AIDEN',
+c = once(c, '\t\t\trwnx_cmd_free(cmd);//kfree(cmd);AIDEN',
+         '\t\t\tif (!ret)\n\t\t\t\trwnx_cmd_free(cmd);//kfree(cmd);AIDEN',
          "immediate completion free ownership")
-c = once(c, '\\t\\t\\tif (!ret)\\n\\t\\t\\t\\trwnx_cmd_free(cmd);//kfree(cmd);AIDEN\\n            if(!list_empty(&cmd_mgr->cmds) && usbdev->state == USB_UP_ST)',
-         '\\t\\t\\tif (!ret)\\n\\t\\t\\t\\trwnx_cmd_free(cmd);//kfree(cmd);AIDEN\\n            cmd_mgr_waiter_put(cmd_mgr);\\n            if(!list_empty(&cmd_mgr->cmds) && usbdev->state == USB_UP_ST)',
+c = once(c, '\t\t\tif (!ret)\n\t\t\t\trwnx_cmd_free(cmd);//kfree(cmd);AIDEN\n            if(!list_empty(&cmd_mgr->cmds) && usbdev->state == USB_UP_ST)',
+         '\t\t\tif (!ret)\n\t\t\t\trwnx_cmd_free(cmd);//kfree(cmd);AIDEN\n            cmd_mgr_waiter_put(cmd_mgr);\n            if(!list_empty(&cmd_mgr->cmds) && usbdev->state == USB_UP_ST)',
          "immediate completion waiter release")
 
 old_worker_timeout = '''                spin_lock_bh(&cmd_mgr->lock);
