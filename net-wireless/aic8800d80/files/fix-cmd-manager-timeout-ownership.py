@@ -97,7 +97,7 @@ new_timeout = '''            cmd_dump(cmd);
 c = once(c, old_timeout, new_timeout, "immediate timeout ownership")
 
 # The ordinary completion path also releases its active-caller reference.
-c = once(c, '            rwnx_cmd_free(cmd);//kfree(cmd);AIDEN\n            if(!list_empty(&cmd_mgr->cmds) && usbdev->state == USB_UP_ST)',
+c = once(c, '\t\t\trwnx_cmd_free(cmd);//kfree(cmd);AIDEN\n            if(!list_empty(&cmd_mgr->cmds) && usbdev->state == USB_UP_ST)',
          '            rwnx_cmd_free(cmd);//kfree(cmd);AIDEN\n'
          '            cmd_mgr_waiter_put(cmd_mgr);\n'
          '            if(!list_empty(&cmd_mgr->cmds) && usbdev->state == USB_UP_ST)',
