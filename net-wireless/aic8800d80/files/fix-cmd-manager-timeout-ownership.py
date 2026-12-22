@@ -15,8 +15,8 @@ def once(text, old, new, label):
         raise SystemExit(f"{label}: expected one match, found {count}")
     return text.replace(old, new, 1)
 
-h = once(h, '#include <linux/list.h>',
-         '#include <linux/list.h>\n#include <linux/atomic.h>\n#include <linux/wait.h>',
+h = once(h, '#include <linux/spinlock.h>',
+         '#include <linux/spinlock.h>\n#include <linux/atomic.h>\n#include <linux/wait.h>',
          "command-manager includes")
 h = once(h, '    struct list_head cmds;\n',
          '    struct list_head cmds;\n'
