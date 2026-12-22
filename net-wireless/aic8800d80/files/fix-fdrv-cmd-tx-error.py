@@ -77,4 +77,61 @@ if "list_del(&cmd->list);" not in queue or "return tx_ret;" not in queue:
     raise SystemExit("Immediate TX failure cleanup verification failed")
 if "next->result = tx_ret;" not in worker or "complete(&next->complete);" not in worker:
     raise SystemExit("Deferred TX failure completion verification failed")
+
+# The unconfirmed FDRV path also sends directly from rwnx_send_msg().
+# Its caller already frees cmd on a non-zero ret and returns that ret.
+const_msg_tx = path.with_name("rwnx_msg_tx.c")
+msg_source = const_msg_tx.read_text()
+for transport in ("sdiodev", "usbdev"):
+    old = (
+        f"        aicwf_set_cmd_tx((void *)(rwnx_hw->{transport}), "
+        "cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);"
+    )
+    new = old.replace("        aicwf_set_cmd_tx(", "        ret = aicwf_set_cmd_tx(", 1)
+    if msg_source.count(old) != 1:
+        raise SystemExit(f"Unexpected {transport} direct TX call-site count")
+    msg_source = msg_source.replace(old, new, 1)
+if "ret = aicwf_set_cmd_tx((void *)(rwnx_hw->usbdev)" not in msg_source:
+    raise SystemExit("Unconfirmed FDRV USB TX result was not propagated")
+const_msg_tx.write_text(msg_source)
+
+# The firmware-loader command manager has its own confirmed-command path.
+# If the USB submit/completion fails, unlink the pending command before the
+# caller frees it; if a confirmation won the race, retain its result.
+loader_cmds = path.parent.parent / "aic_load_fw" / "aicbluetooth_cmds.c"
+loader_source = loader_cmds.read_text()
+loader_call = (
+    "        aicwf_set_cmd_tx((void *)(cmd_mgr->usbdev), cmd->a2e_msg, "
+    "sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);"
+)
+loader_replacement = (
+    "        int tx_ret = aicwf_set_cmd_tx((void *)(cmd_mgr->usbdev), "
+    "cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);"
+)
+if loader_source.count(loader_call) != 1:
+    raise SystemExit("Unexpected loader confirmed-command TX call-site count")
+loader_source = loader_source.replace(loader_call, loader_replacement, 1)
+loader_release = "        kfree(cmd->a2e_msg);"
+if loader_source.count(loader_release) != 1:
+    raise SystemExit("Unexpected loader command-message release")
+loader_error = loader_release + """
+        if (tx_ret) {
+            spin_lock_bh(&cmd_mgr->lock);
+            if (!(cmd->flags & RWNX_CMD_FLAG_DONE)) {
+                list_del(&cmd->list);
+                cmd_mgr->queue_sz--;
+                cmd->result = tx_ret;
+            } else {
+                tx_ret = cmd->result;
+            }
+            spin_unlock_bh(&cmd_mgr->lock);
+            if (tx_ret)
+                return tx_ret;
+        }"""
+loader_source = loader_source.replace(loader_release, loader_error, 1)
+loader_cmds.write_text(loader_source)
+
+if "int tx_ret = aicwf_set_cmd_tx((void *)(cmd_mgr->usbdev)" not in loader_source:
+    raise SystemExit("Loader TX return-value propagation verification failed")
+
 path.write_text(source)
