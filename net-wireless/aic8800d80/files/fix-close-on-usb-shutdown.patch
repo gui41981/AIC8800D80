@@ -6,7 +6,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
 -        ret = rwnx_send_scanu_cancel_req(rwnx_hw, NULL);
 -        mdelay(35);//make sure firmware take affect
 -        if (ret) {
--            AICWFDBG(LOGERROR, "scanu_cancel fail\\n");
+-            AICWFDBG(LOGERROR, "scanu_cancel fail\n");
 -            return ret;
 +        if (usbdev && usbdev->bus_if &&
 +            usbdev->bus_if->state != BUS_DOWN_ST &&
@@ -14,7 +14,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
 +            ret = rwnx_send_scanu_cancel_req(rwnx_hw, NULL);
 +            if (ret) {
 +                AICWFDBG(LOGERROR,
-+                         "scanu_cancel fail during close (%d); continuing teardown\\n",
++                         "scanu_cancel fail during close (%d); continuing teardown\n",
 +                         ret);
 +            } else {
 +                mdelay(35); /* allow firmware to apply scan cancellation */
