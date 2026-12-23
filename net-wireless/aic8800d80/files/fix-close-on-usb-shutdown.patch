@@ -1,13 +1,14 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
-@@ -1575,11 +1575,15 @@
+@@ -1571,8 +1571,11 @@
          rwnx_hw->scan_request = NULL;
--        ret = rwnx_send_scanu_cancel_req(rwnx_hw, NULL);
--        mdelay(35);//make sure firmware take affect
--        if (ret) {
--            AICWFDBG(LOGERROR, "scanu_cancel fail\n");
--            return ret;
+		ret = rwnx_send_scanu_cancel_req(rwnx_hw, NULL);
+		mdelay(35);//make sure firmware take affect
+		if (ret) {
+			AICWFDBG(LOGERROR, "scanu_cancel fail\n");
+			return ret;
+		}
 +        if (usbdev && usbdev->bus_if &&
 +            usbdev->bus_if->state != BUS_DOWN_ST &&
 +            usbdev->state != USB_DOWN_ST) {
@@ -19,4 +20,5 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
 +            } else {
 +                mdelay(35); /* allow firmware to apply scan cancellation */
 +            }
-         }
++        }
+     }
