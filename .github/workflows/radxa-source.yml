@@ -163,9 +163,10 @@ jobs:
                       break
           else:
               raise AssertionError("unterminated stale-scan branch")
-          assert "rwnx_hw->scan_request = NULL;" in busy_branch
+          assert "if (rwnx_hw->scan_request)" in busy_branch
+          assert "return -EBUSY;" in busy_branch
+          assert "rwnx_hw->scan_request = NULL;" not in busy_branch
           assert "rwnx_hw->scanning = 0;" in busy_branch
-          assert "return -EBUSY;" not in busy_branch
           PY
 
 
@@ -186,6 +187,7 @@ jobs:
           grep -Fq 'fix-cmd-manager-shutdown.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r29.ebuild
           grep -Fq 'fix-nonblock-cmd-lifetime.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r30.ebuild
           grep -Fq 'fix-stale-scan-busy.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r32.ebuild
+          grep -Fq 'fix-stale-scan-busy.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r40.ebuild
           grep -Fq 'ret = PTR_ERR(bus_if->busrx_thread);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
           grep -Fq 'vfree(usb_dev->usb_rx_buf);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
           test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
