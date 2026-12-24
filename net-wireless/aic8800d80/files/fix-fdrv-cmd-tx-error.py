@@ -82,17 +82,20 @@ if "next->result = tx_ret;" not in worker or "complete(&next->complete);" not in
 # Its caller already frees cmd on a non-zero ret and returns that ret.
 const_msg_tx = path.with_name("rwnx_msg_tx.c")
 msg_source = const_msg_tx.read_text()
-for transport in ("sdiodev", "usbdev"):
-    old = (
-        f"        aicwf_set_cmd_tx((void *)(rwnx_hw->{transport}), "
-        "cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);"
-    )
-    new = old.replace("        aicwf_set_cmd_tx(", "        ret = aicwf_set_cmd_tx(", 1)
-    if msg_source.count(old) != 1:
-        raise SystemExit(f"Unexpected {transport} direct TX call-site count")
-    msg_source = msg_source.replace(old, new, 1)
-if "ret = aicwf_set_cmd_tx((void *)(rwnx_hw->usbdev)" not in msg_source:
-    raise SystemExit("Unconfirmed FDRV USB TX result was not propagated")
+# The SDIO branch still submits directly here.  The USB branch was
+# moved to cmd_mgr_queue_force_defer() by fix-atomic-mesh-cmd-tx.patch,
+# so there must no longer be a direct USB transport call at this site.
+transport = "sdiodev"
+old = (
+    f"        aicwf_set_cmd_tx((void *)(rwnx_hw->{transport}), "
+    "cmd->a2e_msg, sizeof(struct lmac_msg) + cmd->a2e_msg->param_len);"
+)
+new = old.replace("        aicwf_set_cmd_tx(", "        ret = aicwf_set_cmd_tx(", 1)
+if msg_source.count(old) != 1:
+    raise SystemExit("Unexpected SDIO direct TX call-site count")
+msg_source = msg_source.replace(old, new, 1)
+if "aicwf_set_cmd_tx((void *)(rwnx_hw->usbdev)" in msg_source:
+    raise SystemExit("Unexpected direct USB TX bypasses the deferred command worker")
 const_msg_tx.write_text(msg_source)
 
 # The firmware-loader command manager has its own confirmed-command path.
