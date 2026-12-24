@@ -300,20 +300,26 @@ jobs:
           for row in (root / "Manifest").read_text().splitlines():
               fields = row.split()
               if len(fields) == 5:
-                  kind, name, size, b2_label, b2_expected = fields
+                  kind, name, size, hash_label, expected = fields
                   sha_label = sha_expected = None
               elif len(fields) == 7:
-                  kind, name, size, b2_label, b2_expected, sha_label, sha_expected = fields
+                  kind, name, size, hash_label, expected, sha_label, sha_expected = fields
               else:
                   raise AssertionError(f"Invalid Manifest row ({len(fields)} fields): {row}")
               path = root / ("files" if kind == "AUX" else "") / name
               data = path.read_bytes()
               actual_b2 = hashlib.blake2b(data, digest_size=64).hexdigest()
-              actual_sha = hashlib.sha512(data).hexdigest()
-              print(f"Manifest {name}: size={len(data)} BLAKE2B={actual_b2} SHA512={actual_sha}")
+              actual_sha256 = hashlib.sha256(data).hexdigest()
+              actual_sha512 = hashlib.sha512(data).hexdigest()
+              print(f"Manifest {name}: size={len(data)} BLAKE2B={actual_b2} SHA256={actual_sha256} SHA512={actual_sha512}")
               assert len(data) == int(size), name
-              assert b2_label == "BLAKE2B" and actual_b2 == b2_expected, name
+              if hash_label == "BLAKE2B":
+                  assert actual_b2 == expected, name
+              elif hash_label == "SHA256":
+                  assert actual_sha256 == expected, name
+              else:
+                  raise AssertionError(f"Unsupported Manifest digest {hash_label}: {name}")
               if sha_label is not None:
-                  assert sha_label == "SHA512" and actual_sha == sha_expected, name
+                  assert sha_label == "SHA512" and actual_sha512 == sha_expected, name
           print("Manifest verified")
           PY
