@@ -217,7 +217,7 @@ src_compile() {
         CONFIG_USE_FW_REQUEST=y \
         CONFIG_PREALLOC_RX_SKB=y \
         CONFIG_PREALLOC_TXQ=y \
-        CONFIG_TXRX_THREAD_PRIO=n
+        CONFIG_TXRX_THREAD_PRIO=n \
         CONFIG_USE_WIRELESS_EXT=n
 
     local -a modlist=(
