@@ -16,6 +16,7 @@ old_start = queue.index("    bool defer_push = false;")
 old_end = queue.index("    #ifndef CONFIG_RWNX_FHOST", old_start)
 
 replacement = """    bool defer_push = false;
+    int tx_ret;
 
     spin_lock_bh(&cmd_mgr->lock);
     if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
