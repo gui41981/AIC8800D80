@@ -140,6 +140,14 @@ jobs:
           assert "if(!reqcfm || ret)" in function
           PY
 
+          # Apply the WEXT removal in the same order as the r43 ebuild.
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/disable-incomplete-wext.patch"
+          fdrv_makefile=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
+          fdrv_main=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
+          grep -Fxq 'CONFIG_USE_WIRELESS_EXT = n' "$fdrv_makefile"
+          ! grep -Fq 'aicwf_set_wireless_ext(ndev, rwnx_hw);' "$fdrv_main"
+          ! grep -Fq '#include "aicwf_wext_linux.h"' "$fdrv_main"
+
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-stale-scan-busy.patch"
           python3 - <<'PY'
