@@ -12,6 +12,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile b/src/USB/d
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 @@ -57,4 +57,0 @@
 -#ifdef CONFIG_USE_WIRELESS_EXT
 -#include "aicwf_wext_linux.h"
@@ -24,7 +25,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
 -    struct iw_handler_def aic_handlers_def;
 -#endif
 -#endif
-@@ -2025,9 +2025,0 @@
+@@ -2025,8 +2025,0 @@
 -#ifdef CONFIG_USE_WIRELESS_EXT
 -	aicwf_set_wireless_ext(ndev, rwnx_hw);
 -#else
