@@ -1,7 +1,8 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
-@@ -86,7 +86,7 @@ CONFIG_PREALLOC_RX_SKB ?= n
+@@ -86,6 +86,6 @@
+ CONFIG_PREALLOC_RX_SKB ?= n
  CONFIG_PREALLOC_TXQ ?= y
 -CONFIG_USE_WIRELESS_EXT = y
 +CONFIG_USE_WIRELESS_EXT = n
@@ -11,20 +12,19 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile b/src/USB/d
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
-@@ -53,9 +53,6 @@
+@@ -54,4 +54,0 @@
 -#ifdef CONFIG_USE_WIRELESS_EXT
 -#include "aicwf_wext_linux.h"
 -#endif
 -
- #ifdef AICWF_SDIO_SUPPORT
-@@ -1841,8 +1838,3 @@
+@@ -1844,6 +1840,0 @@
 -#ifndef CONFIG_USE_WIRELESS_EXT
 -#ifdef CONFIG_WIRELESS_EXT
 -    #include <net/iw_handler.h>
 -    struct iw_handler_def aic_handlers_def;
 -#endif
 -#endif
-@@ -2020,13 +2012,6 @@
+@@ -2020,9 +2010,0 @@
 -#ifdef CONFIG_USE_WIRELESS_EXT
 -	aicwf_set_wireless_ext(ndev, rwnx_hw);
 -#else
