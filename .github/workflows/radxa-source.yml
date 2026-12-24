@@ -150,7 +150,22 @@ jobs:
           scan = source[start:end]
           assert "rwnx_hw->scan_request = NULL;" in scan
           assert "rwnx_hw->scanning = 0;" in scan
-          assert "return -EBUSY;" not in scan
+          busy_start = scan.index("if (rwnx_hw->scanning)")
+          brace_start = scan.index("{", busy_start)
+          depth = 0
+          for pos in range(brace_start, len(scan)):
+              if scan[pos] == "{":
+                  depth += 1
+              elif scan[pos] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      busy_branch = scan[brace_start:pos + 1]
+                      break
+          else:
+              raise AssertionError("unterminated stale-scan branch")
+          assert "rwnx_hw->scan_request = NULL;" in busy_branch
+          assert "rwnx_hw->scanning = 0;" in busy_branch
+          assert "return -EBUSY;" not in busy_branch
           PY
 
 
