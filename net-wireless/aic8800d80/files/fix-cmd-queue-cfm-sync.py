@@ -103,7 +103,7 @@ if needle in c:
 # A command timeout also changes the manager state and must release waiters.
 needle = "cmd_mgr->state = RWNX_CMD_MGR_STATE_CRASHED;"
 if needle in c:
-    c = c.replace(needle, needle + "\\n                wake_up_all(&cmd_mgr->queue_empty_wait);")
+    c = c.replace(needle, needle + "\n                wake_up_all(&cmd_mgr->queue_empty_wait);")
 
 if "wait_event(cmd_mgr->queue_empty_wait" not in c:
     raise SystemExit("Synchronous wait was not installed")
