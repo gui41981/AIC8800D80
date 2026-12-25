@@ -261,6 +261,41 @@ jobs:
           assert worker.index("list_del(&next->list);") < worker.index("rwnx_cmd_free(next);")
           PY
 
+      - name: Verify synchronous confirmation queue ownership
+        run: |
+          fdrv=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv
+          cmds="$fdrv/rwnx_cmds.c"
+          python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-cmd-manager-timeout-ownership.py" "$fdrv"
+          python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-cmd-queue-no-poll.py" "$cmds"
+          python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-cmd-queue-cfm-sync.py" "$fdrv"
+          python3 -m py_compile "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-cmd-queue-cfm-sync.py"
+          python3 - "$cmds" "$fdrv/rwnx_cmds.h" source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c <<'PY'
+          import pathlib
+          import sys
+
+          cmds = pathlib.Path(sys.argv[1]).read_text()
+          header = pathlib.Path(sys.argv[2]).read_text()
+          main = pathlib.Path(sys.argv[3]).read_text()
+          queue_start = cmds.index("static int cmd_mgr_queue(")
+          queue_end = cmds.index("static int cmd_mgr_llind(", queue_start)
+          queue = cmds[queue_start:queue_end]
+          assert "wait_event(cmd_mgr->queue_empty_wait" in queue
+          assert "cmd->e2a_msg == NULL || list_empty(&cmd_mgr->cmds)" in queue
+          assert "cmd->e2a_msg != NULL && !list_empty(&cmd_mgr->cmds)" not in queue
+          assert "mdelay(10);" not in queue and "msleep(50);" not in queue
+          assert "wait_queue_head_t queue_empty_wait;" in header
+          assert "init_waitqueue_head(&cmd_mgr->queue_empty_wait);" in cmds
+          assert cmds.count("wake_up_all(&cmd_mgr->queue_empty_wait);") >= 3
+          assert "if (in_atomic() || irqs_disabled())" in queue
+          connect_start = main.index("static int rwnx_cfg80211_connect(")
+          connect_end = main.index("\nstatic int rwnx_cfg80211_disconnect(", connect_start)
+          connect = main[connect_start:connect_end]
+          assert "struct sm_connect_cfm sm_connect_cfm;" in connect
+          send = connect.index("rwnx_send_sm_connect_req")
+          status = connect.index("switch (sm_connect_cfm.status)")
+          assert send < status
+          PY
+
       - name: Build Radxa RF test binaries
         run: |
           make -C source/src/tools/aicrf_test all
