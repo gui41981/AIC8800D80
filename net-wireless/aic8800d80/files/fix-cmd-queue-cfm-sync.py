@@ -28,6 +28,7 @@ c = once(c, "    spin_lock_init(&cmd_mgr->lock);\n",
 start = c.index("static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)")
 end = c.index("static int cmd_mgr_llind(", start)
 queue = c[start:end]
+queue = queue.replace("    bool defer_push = false;\\n    int tx_ret;\\n", "    bool defer_push = false;\\n    int tx_ret;\\n    bool queue_waiter = false;\\n", 1)
 old = """    spin_lock_bh(&cmd_mgr->lock);
     if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
         printk(KERN_CRIT "cmd queue is shutting down\\n");
@@ -59,6 +60,10 @@ new = """    /*
                 cmd->result = -EWOULDBLOCK;
                 return -EWOULDBLOCK;
             }
+            if (!queue_waiter) {
+                atomic_inc(&cmd_mgr->active_waiters);
+                queue_waiter = true;
+            }
             wait_event(cmd_mgr->queue_empty_wait,
                        READ_ONCE(cmd_mgr->queue_sz) == 0 ||
                        READ_ONCE(cmd_mgr->state) != RWNX_CMD_MGR_STATE_INITED);
@@ -69,10 +74,15 @@ new = """    /*
             printk(KERN_CRIT "cmd queue is shutting down\\n");
             cmd->result = -ESHUTDOWN;
             spin_unlock_bh(&cmd_mgr->lock);
+            if (queue_waiter)
+                cmd_mgr_waiter_put(cmd_mgr);
             return -ESHUTDOWN;
         }
-        if (cmd->e2a_msg == NULL || list_empty(&cmd_mgr->cmds))
+        if (cmd->e2a_msg == NULL || list_empty(&cmd_mgr->cmds)) {
+            if (queue_waiter)
+                cmd_mgr_waiter_put(cmd_mgr);
             break;
+        }
         spin_unlock_bh(&cmd_mgr->lock);
     }
 
