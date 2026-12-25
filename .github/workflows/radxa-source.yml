@@ -284,6 +284,8 @@ jobs:
           assert "cmd->e2a_msg != NULL && !list_empty(&cmd_mgr->cmds)" not in queue
           assert "mdelay(10);" not in queue and "msleep(50);" not in queue
           assert "wait_queue_head_t queue_empty_wait;" in header
+          assert "atomic_inc(&cmd_mgr->active_waiters);" in queue
+          assert queue.count("cmd_mgr_waiter_put(cmd_mgr);") == 2
           assert "init_waitqueue_head(&cmd_mgr->queue_empty_wait);" in cmds
           assert cmds.count("wake_up_all(&cmd_mgr->queue_empty_wait);") >= 3
           assert "if (in_atomic() || irqs_disabled())" in queue
