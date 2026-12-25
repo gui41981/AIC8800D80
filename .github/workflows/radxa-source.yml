@@ -224,7 +224,23 @@ jobs:
             "$usb_rx"
           ! grep -Fq 'mdelay(100);' "$usb_rx"
           grep -Fq 'return ret;' "$usb_rx"
-          grep -Fq 'if (aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)) {' "$usb_rx"
+          grep -Fq 'aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)' "$usb_rx"
+          python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/defer-usb-rx-urb-refill.py" "$usb_rx"
+          python3 - "$usb_rx" <<'PY'
+          import pathlib
+          import sys
+          source = pathlib.Path(sys.argv[1]).read_text()
+          start = source.index("static void aicwf_usb_rx_complete(struct urb *urb)\\n{")
+          end = source.index("\\n#else\\nstatic void aicwf_usb_rx_complete(struct urb *urb)", start)
+          callback = source[start:end]
+          assert "aicwf_usb_rx_submit_all_urb_(usb_dev);" not in callback
+          assert callback.count("schedule_work(&usb_dev->rx_urb_work);") == 4
+          start = source.index("static void aicwf_usb_msg_rx_complete(struct urb *urb)\\n{")
+          end = source.index("\\n#endif\\n\\n#ifdef CONFIG_PREALLOC_RX_SKB", start)
+          callback = source[start:end]
+          assert "aicwf_usb_msg_rx_submit_all_urb_(usb_dev);" not in callback
+          assert callback.count("schedule_work(&usb_dev->msg_rx_urb_work);") == 6
+          PY
 
       - name: Verify FDRV command TX error propagation
         run: |
