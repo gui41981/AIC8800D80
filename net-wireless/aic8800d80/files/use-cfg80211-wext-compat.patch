@@ -13,7 +13,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
  #ifdef AICWF_SDIO_SUPPORT
  #include "aicwf_sdio.h"
  #endif
-@@ -1841,11 +1837,3 @@
+@@ -1841,13 +1837,6 @@
  
      dev->hw_features = 0;
  }
@@ -27,7 +27,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
  
  
  /*********************************************************************
-@@ -2022,11 +2018,3 @@
+@@ -2023,12 +2019,3 @@
          vif->use_4addr = false;
  
 -#ifdef CONFIG_USE_WIRELESS_EXT
