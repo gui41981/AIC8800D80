@@ -150,7 +150,7 @@ jobs:
           ! grep -Fq '#include "aicwf_wext_linux.h"' "$fdrv_main"
           # Both driver build selections remain valid; WEXT compatibility itself
           # is provided by cfg80211 and is independent of this vendor object.
-          make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=y | grep -Eq '^CONFIG_USE_WIRELESS_EXT = y
+          make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=y | grep -Eq "^CONFIG_USE_WIRELESS_EXT = y$"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-stale-scan-busy.patch"
           python3 - <<'PY'
@@ -375,7 +375,7 @@ jobs:
           print("Manifest verified")
           PY
 
-          make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=n | grep -Eq '^CONFIG_USE_WIRELESS_EXT = n
+          make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=n | grep -Eq "^CONFIG_USE_WIRELESS_EXT = n$"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-stale-scan-busy.patch"
           python3 - <<'PY'
