@@ -285,6 +285,7 @@ jobs:
           assert "mdelay(10);" not in queue and "msleep(50);" not in queue
           assert "wait_queue_head_t queue_empty_wait;" in header
           assert "atomic_inc(&cmd_mgr->active_waiters);" in queue
+          assert "bool queue_waiter = false;" in queue
           assert "cmd_mgr_waiter_put(cmd_mgr);" in queue
           assert "init_waitqueue_head(&cmd_mgr->queue_empty_wait);" in cmds
           assert cmds.count("wake_up_all(&cmd_mgr->queue_empty_wait);") >= 3
