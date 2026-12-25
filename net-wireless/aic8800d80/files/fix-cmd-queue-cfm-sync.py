@@ -28,7 +28,7 @@ c = once(c, "    spin_lock_init(&cmd_mgr->lock);\n",
 start = c.index("static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)")
 end = c.index("static int cmd_mgr_llind(", start)
 queue = c[start:end]
-queue = queue.replace("    bool defer_push = false;\\n    int tx_ret;\\n", "    bool defer_push = false;\\n    int tx_ret;\\n    bool queue_waiter = false;\\n", 1)
+queue = queue.replace("    bool defer_push = false;\n    int tx_ret;\n", "    bool defer_push = false;\n    int tx_ret;\n    bool queue_waiter = false;\n", 1)
 old = """    spin_lock_bh(&cmd_mgr->lock);
     if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
         printk(KERN_CRIT "cmd queue is shutting down\\n");
