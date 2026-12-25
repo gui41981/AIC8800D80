@@ -151,6 +151,7 @@ jobs:
           # Both driver build selections remain valid; WEXT compatibility itself
           # is provided by cfg80211 and is independent of this vendor object.
           make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=y | grep -Eq "^CONFIG_USE_WIRELESS_EXT = y$"
+          make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=n | grep -Eq "^CONFIG_USE_WIRELESS_EXT = n$"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-stale-scan-busy.patch"
           python3 - <<'PY'
@@ -375,35 +376,6 @@ jobs:
           print("Manifest verified")
           PY
 
-          make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=n | grep -Eq "^CONFIG_USE_WIRELESS_EXT = n$"
-          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
-          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-stale-scan-busy.patch"
-          python3 - <<'PY'
-          from pathlib import Path
-          source = Path("source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c").read_text()
-          start = source.index("static int rwnx_cfg80211_scan")
-          end = source.index("\nstatic ", start + 1)
-          scan = source[start:end]
-          assert "rwnx_hw->scan_request = NULL;" in scan
-          assert "rwnx_hw->scanning = 0;" in scan
-          busy_start = scan.index("if (rwnx_hw->scanning)")
-          brace_start = scan.index("{", busy_start)
-          depth = 0
-          for pos in range(brace_start, len(scan)):
-              if scan[pos] == "{":
-                  depth += 1
-              elif scan[pos] == "}":
-                  depth -= 1
-                  if depth == 0:
-                      busy_branch = scan[brace_start:pos + 1]
-                      break
-          else:
-              raise AssertionError("unterminated stale-scan branch")
-          assert "if (rwnx_hw->scan_request)" in busy_branch
-          assert "return -EBUSY;" in busy_branch
-          assert "rwnx_hw->scan_request = NULL;" not in busy_branch
-          assert "rwnx_hw->scanning = 0;" in busy_branch
-          PY
 
 
       - name: Validate ebuild and source layout
