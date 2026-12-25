@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Preserve synchronous confirmation semantics without polling the command queue."""
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+header = root / "rwnx_cmds.h"
+source = root / "rwnx_cmds.c"
+h = header.read_text()
+c = source.read_text()
+
+def once(text, old, new, label):
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected one match, found {count}")
+    return text.replace(old, new, 1)
+
+h = once(h, "#include <linux/spinlock.h>",
+         "#include <linux/spinlock.h>\n#include <linux/wait.h>",
+         "waitqueue include")
+h = once(h, "    struct list_head cmds;\n",
+         "    struct list_head cmds;\n    wait_queue_head_t queue_empty_wait;\n",
+         "queue-empty waitqueue field")
+c = once(c, "    spin_lock_init(&cmd_mgr->lock);\n",
+         "    spin_lock_init(&cmd_mgr->lock);\n    init_waitqueue_head(&cmd_mgr->queue_empty_wait);\n",
+         "queue-empty waitqueue initialization")
+
+start = c.index("static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)")
+end = c.index("static int cmd_mgr_llind(", start)
+queue = c[start:end]
+old = """    spin_lock_bh(&cmd_mgr->lock);
+    if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
+        printk(KERN_CRIT "cmd queue is shutting down\\n");
+        cmd->result = -ESHUTDOWN;
+        spin_unlock_bh(&cmd_mgr->lock);
+        return -ESHUTDOWN;
+    }
+
+    /*
+     * Do not poll for an empty queue here. A command with a confirmation
+     * buffer must preserve ordering, but it can wait in cmd_wq instead of
+     * sleeping (or busy-waiting in softirq context) in its caller.
+     */
+    if (cmd->e2a_msg != NULL && !list_empty(&cmd_mgr->cmds)) {
+        cmd->flags |= RWNX_CMD_FLAG_WAIT_PUSH;
+        defer_push = true;
+    }
+
+"""
+new = """    /*
+     * A caller-owned confirmation buffer (for example sm_connect_cfm on
+     * rwnx_cfg80211_connect's stack) is valid only until this function
+     * returns. Keep the original synchronous contract: wait for all older
+     * commands to leave the queue before inserting this command.
+     */
+    for (;;) {
+        if (cmd->e2a_msg != NULL) {
+            if (in_atomic() || irqs_disabled()) {
+                cmd->result = -EWOULDBLOCK;
+                return -EWOULDBLOCK;
+            }
+            wait_event(cmd_mgr->queue_empty_wait,
+                       READ_ONCE(cmd_mgr->queue_sz) == 0 ||
+                       READ_ONCE(cmd_mgr->state) != RWNX_CMD_MGR_STATE_INITED);
+        }
+
+        spin_lock_bh(&cmd_mgr->lock);
+        if (cmd_mgr->state != RWNX_CMD_MGR_STATE_INITED) {
+            printk(KERN_CRIT "cmd queue is shutting down\\n");
+            cmd->result = -ESHUTDOWN;
+            spin_unlock_bh(&cmd_mgr->lock);
+            return -ESHUTDOWN;
+        }
+        if (cmd->e2a_msg == NULL || list_empty(&cmd_mgr->cmds))
+            break;
+        spin_unlock_bh(&cmd_mgr->lock);
+    }
+
+"""
+if queue.count(old) != 1:
+    raise SystemExit("Expected r41 queue preamble not found exactly once")
+queue = queue.replace(old, new, 1)
+if "cmd->e2a_msg != NULL && !list_empty(&cmd_mgr->cmds)" in queue:
+    raise SystemExit("Premature confirmation deferral remains")
+c = c[:start] + queue + c[end:]
+
+# Every queue removal must wake synchronous confirmation senders when the
+# last queued command is removed. These edits are made while cmd_mgr->lock
+# is held in each existing removal path.
+needle = "cmd_mgr->queue_sz--;"
+count = c.count(needle)
+if count < 3:
+    raise SystemExit(f"Expected at least three queue removal paths, found {count}")
+c = c.replace(needle, needle + "\n            if (cmd_mgr->queue_sz == 0)\n                wake_up_all(&cmd_mgr->queue_empty_wait);")
+
+needle = "if (cmd_mgr->queue_sz > 0)\n                cmd_mgr->queue_sz--;"
+if needle in c:
+    c = c.replace(needle, needle + "\n            if (cmd_mgr->queue_sz == 0)\n                wake_up_all(&cmd_mgr->queue_empty_wait);")
+needle = "cmd_mgr->state = RWNX_CMD_MGR_STATE_DEINIT;"
+if needle in c:
+    c = c.replace(needle, needle + "\n        wake_up_all(&cmd_mgr->queue_empty_wait);")
+
+if "wait_event(cmd_mgr->queue_empty_wait" not in c:
+    raise SystemExit("Synchronous wait was not installed")
+if "wake_up_all(&cmd_mgr->queue_empty_wait);" not in c:
+    raise SystemExit("Queue-empty wakeups were not installed")
+if "mdelay(10);" in queue or "msleep(50);" in queue:
+    raise SystemExit("Polling remains in the command queue path")
+
+header.write_text(h)
+source.write_text(c)
