@@ -18,7 +18,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
 +    error = rwnx_send_sm_connect_req(rwnx_hw, rwnx_vif, sme, &sm_connect_cfm);
 +    if (error) {
 +        rwnx_set_conn_state(rwnx_vif, &rwnx_vif->drv_conn_state,
-+                            is_roam ? RWNX_DRV_STATUS_CONNECTED : RWNX_DRV_STATUS_DISCONNECTED);
++                            rwnx_vif->sta.is_roam ? RWNX_DRV_STATUS_CONNECTED : RWNX_DRV_STATUS_DISCONNECTED);
          return error;
 +    }
  

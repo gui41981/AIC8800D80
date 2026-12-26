@@ -164,9 +164,9 @@ jobs:
           connect = source[start:end]
           assert "return -EBUSY;" in connect
           assert "rwnx_set_conn_state(rwnx_vif, &rwnx_vif->drv_conn_state," in connect
-          assert "is_roam ? RWNX_DRV_STATUS_CONNECTED : RWNX_DRV_STATUS_DISCONNECTED" in connect
+          assert "rwnx_vif->sta.is_roam ? RWNX_DRV_STATUS_CONNECTED : RWNX_DRV_STATUS_DISCONNECTED" in connect
           send = connect.index("rwnx_send_sm_connect_req")
-          rollback = connect.index("is_roam ? RWNX_DRV_STATUS_CONNECTED : RWNX_DRV_STATUS_DISCONNECTED")
+          rollback = connect.index("rwnx_vif->sta.is_roam ? RWNX_DRV_STATUS_CONNECTED : RWNX_DRV_STATUS_DISCONNECTED")
           status = connect.index("switch (sm_connect_cfm.status)")
           assert send < rollback < status
           PY
