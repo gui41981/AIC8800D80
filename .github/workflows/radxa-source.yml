@@ -160,7 +160,7 @@ jobs:
           from pathlib import Path
           source = Path("source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c").read_text()
           start = source.index("static int rwnx_cfg80211_connect(")
-          end = source.index("\\nstatic int rwnx_cfg80211_disconnect(", start)
+          end = source.index("\nstatic int rwnx_cfg80211_disconnect(", start)
           connect = source[start:end]
           assert "return -EBUSY;" in connect
           assert "rwnx_set_conn_state(rwnx_vif, &rwnx_vif->drv_conn_state," in connect
