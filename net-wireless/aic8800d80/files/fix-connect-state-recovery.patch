@@ -10,7 +10,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/US
  	}
  #endif
  
-@@ -3246,8 +3246,11 @@ static int rwnx_cfg80211_connect(struct wiphy *wiphy, struct net_device *dev,
+@@ -3246,7 +3246,11 @@ static int rwnx_cfg80211_connect(struct wiphy *wiphy, struct net_device *dev,
  
  
      /* Forward the information to the LMAC */
