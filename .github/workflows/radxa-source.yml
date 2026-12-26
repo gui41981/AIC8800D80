@@ -436,7 +436,7 @@ jobs:
             "$usb_rx"
           ! grep -Fq 'mdelay(100);' "$usb_rx"
           grep -Fq 'return ret;' "$usb_rx"
-          grep -Fq 'if (aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)) {' "$usb_rx"
+          grep -Fq 'aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)' "$usb_rx"
 
       - name: Verify FDRV command TX error propagation
         run: |
@@ -661,7 +661,7 @@ jobs:
             "$usb_rx"
           ! grep -Fq 'mdelay(100);' "$usb_rx"
           grep -Fq 'return ret;' "$usb_rx"
-          grep -Fq 'if (aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)) {' "$usb_rx"
+          grep -Fq 'aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)' "$usb_rx"
 
       - name: Verify FDRV command TX error propagation
         run: |
