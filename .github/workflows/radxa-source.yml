@@ -152,6 +152,21 @@ jobs:
           # is provided by cfg80211 and is independent of this vendor object.
           make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=y | grep -Eq "^CONFIG_USE_WIRELESS_EXT = y$"
           make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=n | grep -Eq "^CONFIG_USE_WIRELESS_EXT = n$"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-connect-state-recovery.patch"
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c").read_text()
+          start = source.index("static int rwnx_cfg80211_connect(")
+          end = source.index("\\nstatic int rwnx_cfg80211_disconnect(", start)
+          connect = source[start:end]
+          assert "return -EBUSY;" in connect
+          assert "rwnx_set_conn_state(rwnx_vif, &rwnx_vif->drv_conn_state," in connect
+          assert "is_roam ? RWNX_DRV_STATUS_CONNECTED : RWNX_DRV_STATUS_DISCONNECTED" in connect
+          send = connect.index("rwnx_send_sm_connect_req")
+          rollback = connect.index("is_roam ? RWNX_DRV_STATUS_CONNECTED : RWNX_DRV_STATUS_DISCONNECTED")
+          status = connect.index("switch (sm_connect_cfm.status)")
+          assert send < rollback < status
+          PY
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-scan-command-ownership.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-stale-scan-busy.patch"
           python3 - <<'PY'
