@@ -135,6 +135,10 @@ require("WRITE_ONCE(g_rwnx_plat->wait_disconnect_cb, false);" in usb,
         "USB resume does not reset disconnect state safely")
 require("->wait_disconnect_cb =" not in main + usb + plat,
         "disconnect state still has an unsynchronized plain assignment")
+require(usb.count("down(&aicwf_deinit_sem);") == 2,
+        "the deinit semaphore must be acquired only by disconnect and module exit")
+require(usb.count("up(&aicwf_deinit_sem);") == 3,
+        "the deinit semaphore release count must balance disconnect NULL/normal and module exit")
 
 
 # Publish RX readiness only after the platform exists.

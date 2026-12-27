@@ -6,25 +6,50 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/src/US
  extern struct semaphore aicwf_deinit_sem;
 -extern atomic_t aicwf_deinit_atomic;
 -#define SEM_TIMOUT 2000
-@@ -297,6 +295,8 @@ static void aicwf_usb_rx_complete(struct
+@@ -297,18 +295,8 @@ static void aicwf_usb_rx_complete(struct
          aicwf_usb_rx_buf_put(usb_dev, usb_buf);
          if(urb->status < 0){
              AICWFDBG(LOGDEBUG, "%s urb->status:%d \r\n", __func__, urb->status);
+-
+-            if(g_rwnx_plat->wait_disconnect_cb == false){
+-                g_rwnx_plat->wait_disconnect_cb = true;
+-                if(atomic_read(&aicwf_deinit_atomic) > 0){
+-                    atomic_set(&aicwf_deinit_atomic, 0);
+-                    down(&aicwf_deinit_sem);
+-                    AICWFDBG(LOGINFO, "%s need to wait for disconnect callback \r\n", __func__);
+-                }else{
+-                    g_rwnx_plat->wait_disconnect_cb = false;
+-                }
+-            }
+-
 +            if (g_rwnx_plat && READ_ONCE(g_rwnx_plat->usbdev) == usb_dev)
 +                WRITE_ONCE(g_rwnx_plat->wait_disconnect_cb, true);
              return;
          }else{
              //schedule_work(&usb_dev->rx_urb_work);
-@@ -385,6 +385,8 @@ static void aicwf_usb_rx_complete(struct
+@@ -385,19 +373,9 @@ static void aicwf_usb_rx_complete(struct
+         aicwf_dev_skb_free(skb);
          aicwf_usb_rx_buf_put(usb_dev, usb_buf);
  		if(urb->status < 0){
  			AICWFDBG(LOGDEBUG, "%s urb->status:%d \r\n", __func__, urb->status);
+-
+-			if(g_rwnx_plat->wait_disconnect_cb == false){
+-				g_rwnx_plat->wait_disconnect_cb = true;
+-				if(atomic_read(&aicwf_deinit_atomic) > 0){
+-					atomic_set(&aicwf_deinit_atomic, 0);
+-					down(&aicwf_deinit_sem);
+-					AICWFDBG(LOGINFO, "%s need to wait for disconnect callback \r\n", __func__);
+-				}else{
+-					g_rwnx_plat->wait_disconnect_cb = false;
+-				}
+-			}
+-
 +			if (g_rwnx_plat && READ_ONCE(g_rwnx_plat->usbdev) == usb_dev)
 +				WRITE_ONCE(g_rwnx_plat->wait_disconnect_cb, true);
  			return;
  		}else{
  			//schedule_work(&usb_dev->rx_urb_work);
-@@ -1979,10 +1981,6 @@ static void aicwf_usb_bus_stop(struct de
+@@ -1979,10 +1957,6 @@ static void aicwf_usb_bus_stop(struct de
      if (usb_dev->state == USB_DOWN_ST)
          return;
  
@@ -35,7 +60,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/src/US
      aicwf_usb_state_change(usb_dev, USB_DOWN_ST);
      //aicwf_usb_cancel_all_urbs(usb_dev);//AIDEN
  }
-@@ -2556,16 +2554,16 @@ static void aicwf_usb_disconnect(struct usb_interface *intf)
+@@ -2556,16 +2530,16 @@ static void aicwf_usb_disconnect(struct usb_interface *intf)
      struct aic_usb_dev *usb_dev =
              (struct aic_usb_dev *) usb_get_intfdata(intf);
      AICWFDBG(LOGINFO, "%s Enter\r\n", __func__);
@@ -56,7 +81,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/src/US
  
  #if 0
  	if(timer_pending(&usb_dev->rwnx_hw->p2p_alive_timer) && usb_dev->rwnx_hw->is_p2p_alive == 1){
-@@ -2583,6 +2581,8 @@ static void aicwf_usb_disconnect(struct usb_interface *intf)
+@@ -2583,6 +2557,8 @@ static void aicwf_usb_disconnect(struct usb_interface *intf)
  
      usb_set_intfdata(intf, NULL);
      dev_set_drvdata(usb_dev->dev, NULL);
@@ -65,11 +90,11 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/src/US
      kfree(usb_dev->bus_if);
      vfree(usb_dev->usb_tx_buf);
      vfree(usb_dev->usb_rx_buf);
-@@ -2590,3 +2590,2 @@ static void aicwf_usb_disconnect(struct usb_interface *intf)
+@@ -2590,3 +2566,2 @@ static void aicwf_usb_disconnect(struct usb_interface *intf)
  	AICWFDBG(LOGINFO, "%s exit\r\n", __func__);
  	up(&aicwf_deinit_sem);
 -	atomic_set(&aicwf_deinit_atomic, 1);
-@@ -2634,5 +2633,6 @@ static int aicwf_usb_resume(struct usb_interface *intf)
+@@ -2634,5 +2609,6 @@ static int aicwf_usb_resume(struct usb_interface *intf)
  
          if (usb_dev->state != USB_UP_ST){
              aicwf_bus_start(usb_dev->bus_if);
@@ -77,7 +102,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/src/US
 +            if (g_rwnx_plat && READ_ONCE(g_rwnx_plat->usbdev) == usb_dev)
 +                WRITE_ONCE(g_rwnx_plat->wait_disconnect_cb, false);
          }
-@@ -2767,35 +2767,10 @@ void aicwf_usb_exit(void)
+@@ -2729,35 +2705,10 @@ void aicwf_usb_exit(void)
  {
 -    int retry = 5;
      AICWFDBG(LOGINFO, "%s Enter\r\n", __func__);
@@ -116,7 +141,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/src/US
 -
  #if 1
      if (g_rwnx_plat && g_rwnx_plat->enabled && g_rwnx_plat->usbdev) {
-@@ -2810,12 +2785,11 @@ void aicwf_usb_exit(void)
+@@ -2768,12 +2719,11 @@ void aicwf_usb_exit(void)
  
  	up(&aicwf_deinit_sem);
 -	atomic_set(&aicwf_deinit_atomic, 1);
