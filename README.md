@@ -20,10 +20,10 @@ and distribution packaging adapters are the next separation step.
 | Target | Integration status | Required build inputs |
 |---|---|---|
 | Gentoo, x86_64 | Gentoo ebuild exists; source preparation and auxiliary checks run in CI. A real module build against the target kernel is still required. | Selected kernel build tree, kernel config, signing setup |
-| Debian, HP Mini, x86 32-bit | Target platform; Debian/DKMS packaging and 32-bit module build are not yet validated. | Matching i686 kernel headers/build tree and native or cross toolchain |
-| Synology DS923+, DSM 7.2.2+ | Target platform; DSM package and module build are not yet validated. | Exact DSM kernel source/build tree, Synology toolchain and package SDK |
+| Debian, HP Mini 110-4100, x86 32-bit | Target platform; Debian/DKMS packaging and 32-bit module build are not yet validated. | Matching i686 kernel headers/build tree and native or cross toolchain |
+| Synology DS923+, DSM 7.2.2+ | Target platform; DSM package and module build are not yet validated. | Exact R1000 kernel source/build tree, R1000 Synology toolchain and SPK SDK |
 
-The driver code must not assume Gentoo, Portage, OpenRC, a particular CPU word
+The HP Mini target is the 32-bit Debian build, while the DS923+ target is x86_64 with Synology's R1000 package architecture; these must not be conflated as one generic x86 build. The driver code must not assume Gentoo, Portage, OpenRC, a particular CPU word
 size, or a fixed kernel release. Distribution-specific dependencies belong in
 packaging adapters. The shared preparation script is in place; the generic
 module-build interface still needs to expose `KDIR`, `ARCH`, `CROSS_COMPILE`,
