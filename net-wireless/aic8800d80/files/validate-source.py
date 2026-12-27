@@ -56,8 +56,8 @@ ordered = [
 ]
 positions = [stop_rx.index(item) for item in ordered]
 require(positions == sorted(positions), "USB RX stop sequence is out of order")
-require("cancel_work_sync(&usb_dev->rx_urb_work)" in usb, "RX refill work is not drained")
-require("cancel_work_sync(&usb_dev->msg_rx_urb_work)" in usb, "message refill work is not drained")
+require("cancel_work_sync(&usbdev->rx_urb_work)" in usb, "RX refill work is not drained")
+require("cancel_work_sync(&usbdev->msg_rx_urb_work)" in usb, "message refill work is not drained")
 
 # Publish RX readiness only after the platform exists.
 require("smp_store_release(&usbdev->platform_ready, true);" in host,
