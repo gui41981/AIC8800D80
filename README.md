@@ -1,77 +1,94 @@
-# AIC8800D80 Gentoo ebuild
+# AIC8800D80 Linux driver integration
 
-This overlay package is rebuilt from the Radxa-maintained AIC8800 USB driver.
+This repository is the source of truth for the AIC8800D80 Linux driver
+integration and its distribution packaging. The implementation is being
+separated from Gentoo-specific packaging so the same prepared driver can be
+built for different kernel trees and toolchains.
 
-- Upstream: https://github.com/radxa-pkg/aic8800
-- Pinned source commit: `09e8436256e4797706a4b87d30f54ec0ace2a8dd`
-- Source commit date: 2026-12-08 (committer timestamp)
-- Target kernel: Linux 7.3.8 (the user's current kernel; compilation still needs validation)
-- Firmware family: AIC8800D80 U02
+## Source lineage
 
-## Modules
+- **Radxa USB source:** `radxa-pkg/aic8800`, pinned at
+  `09e8436256e4797706a4b87d30f54ec0ace2a8dd`.
+- **Shenmintao source:** the independent/original driver lineage. Its current
+  `main` is also reviewed for lifecycle, transport and compatibility fixes;
+  changes are ported deliberately because its directory layout and source
+  revision differ from Radxa.
+- **This repository:** authoritative patch series, preparation logic and
+  packaging. Do not treat either upstream tree as a drop-in replacement.
 
-The ebuild builds and installs all three upstream USB modules:
+## Target platforms and status
+
+| Target | Integration status | Required build inputs |
+|---|---|---|
+| Gentoo, x86_64 | Gentoo ebuild exists; source preparation and auxiliary checks run in CI. A real module build against the target kernel is still required. | Selected kernel build tree, kernel config, signing setup |
+| Debian, HP Mini, x86 32-bit | Target platform; Debian/DKMS packaging and 32-bit module build are not yet validated. | Matching i686 kernel headers/build tree and native or cross toolchain |
+| Synology DS923+, DSM 7.2.2+ | Target platform; DSM package and module build are not yet validated. | Exact DSM kernel source/build tree, Synology toolchain and package SDK |
+
+The driver code must not assume Gentoo, Portage, OpenRC, a particular CPU word
+size, or a fixed kernel release. Distribution-specific dependencies belong in
+packaging adapters. Kernel version, `ARCH`, `CROSS_COMPILE`, compiler and
+kernel build directory must be explicit build inputs.
+
+## Modules and firmware
+
+The USB integration builds and installs these modules:
 
 - `aic_load_fw`: USB firmware loader and D80 patch/configuration upload.
 - `aic8800_fdrv`: WLAN driver.
-- `aic_btusb`: Bluetooth USB HCI transport, using the BlueZ configuration.
+- `aic_btusb`: Bluetooth USB HCI transport.
 
-The build keeps Radxa's parent-Makefile defaults for RX skb and TX queue
-preallocation instead of silently changing them by building the subdirectories
-independently.
+The firmware family is AIC8800D80 U02. Firmware is installed below
+`/lib/firmware/aic8800_fw/USB/` for the kernel firmware loader.
 
-The D80 U02 firmware files are installed under:
+## Current driver corrections
 
-`/lib/firmware/aic8800_fw/USB/aic8800D80/`
+The maintained patch series includes:
 
-## Upstream patches applied
+- USB probe/error cleanup and completion-based worker startup, without polling
+  task scheduler state.
+- Separate RX readiness gates for platform data and command confirmations.
+- URB cancellation and RX worker shutdown before platform teardown; RX
+  reordering state is released only after platform teardown has finished using
+  it.
+- Packet-aligned bulk-IN request lengths in the firmware loader, preventing a
+  host controller from writing a rounded final packet beyond skb tailroom.
+- Bounds checks for USB data/configuration frames and IPC parameter lengths,
+  plus validation of TX confirmation length.
+- Serialized asynchronous USB command transport and command-manager shutdown.
+- cfg80211 connect-state recovery: an in-flight duplicate request is rejected
+  instead of being reported as a successful connection, and synchronous
+  submission failures restore the connection state.
+- WEXT compatibility through cfg80211. When the Gentoo `wext` option is
+  enabled, the kernel must provide `CONFIG_CFG80211_WEXT`.
 
-The ebuild extracts and applies only the USB-file sections of the corresponding
-patches already present in the pinned Radxa source tree, in Debian series order:
+### WPS
 
-- USB firmware path (the loader source's CRLF line endings are normalized before applying this patch)
-- USB build warning fixes
-- BlueZ default for `aic_btusb`
-- removal of nested `nproc` parallelism from the USB build
-- USB-specific hunks from the Linux 6.1, 6.12, 6.14, 6.17, 6.19, 7.1, 7.2 and 7.3 compatibility patches
-- firmware-path overlap fix
+WPS PBC and PIN are user-space WSC procedures handled by
+`wpa_supplicant`. The driver must preserve the WSC information elements:
+`cfg80211_connect` passes the supplicant IE to `SM_CONNECT_REQ`, and the
+firmware association request/response IEs are returned through
+`cfg80211_connect_result`. CI checks this source path; actual PBC/PIN
+association still requires hardware validation.
 
-The USB suspend/reboot patch is deliberately not applied: it removes existing
-disconnect synchronization and changes USB teardown behavior. The 7.4 patch
-is not applied to the Linux 7.3.8 target. The missing-ID patch for `368b:8d81`
-is also omitted because this package targets the user's `a69c` device IDs.
+## Gentoo packaging
 
-## CPU affinity
+The current Gentoo adapter is
+`net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r50.ebuild`. It applies the
+shared USB patch series to the pinned Radxa source and builds the three
+modules. The ebuild remains a packaging adapter, not the definition of the
+driver's architecture.
 
-The two forced CPU-1 affinities in Radxa's `usb_bustx_thread()` and
-`usb_busrx_thread()` are removed in the ebuild's `src_prepare()`. The
-`CONFIG_TXRX_THREAD_PRIO` handling remains unchanged. No USB queueing, timing,
-allocation, or teardown behavior is modified by this deviation. The reason is
-to avoid concentrating both USB worker threads on one CPU while diagnosing
-the HDMI/i915 instability observed on the target Latitude 5300.
+## Validation boundaries
 
-## r3 targeted USB-path corrections
+GitHub Actions currently checks:
 
-The r3 ebuild additionally removes the 100 ms busy-wait from the WLAN command
-allocator while its IRQ-saving spinlock is held, and checks allocator exhaustion
-in both WLAN message-send call sites before dereferencing the command object.
-It also removes the 10 ms busy-wait from RX preallocation while its spinlock is
-held; this allocation path can be reached while rearming USB RX transfers.
-These changes remove long busy-waits from IRQ-disabled critical sections without
-introducing replacement delays, changing CPU affinity, or altering USB queue
-and teardown policy. They are source-level corrections; a build and runtime
-validation against the target kernel are still required.
+- application of the selected upstream and repository patch series in order;
+- ebuild shell syntax, source layout and Manifest digests;
+- source invariants for USB readiness/teardown, command ownership, connection
+  state and WPS IE transport;
+- compilation of the auxiliary RF test binaries.
 
-## Build validation
-
-The GitHub Actions workflow checks out the pinned Radxa commit, applies the
-selected upstream patches in order, and checks the ebuild and source layout.
-It does not replace a real module build against the target Gentoo 7.3.8 kernel.
-
-The r4 ebuild also removes the 100 ms busy-waits from USB RX URB submission
-failure paths. The optional message-IN endpoint now returns the actual
-submission error and stops refilling on that failure instead of reporting
-success and cycling on the same returned buffer. No retry delay is added;
-subsequent RX completions can refill the pool normally. The CI workflow checks
-all ebuild shell syntax and exercises these source transformations against the
-pinned Radxa revision.
+These checks do **not** compile the kernel modules, build a Gentoo binary
+package, validate Debian DKMS or Synology SPK packaging, or prove that Wi-Fi,
+Bluetooth, WPS or USB teardown works on physical hardware. Those are separate
+validation stages and must be reported separately.
