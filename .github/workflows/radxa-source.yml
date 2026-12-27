@@ -23,6 +23,7 @@ jobs:
       - name: Prepare and validate through the shared source pipeline
         run: |
           bash -n net-wireless/aic8800d80/files/prepare-source.sh
+          bash -n net-wireless/aic8800d80/files/build-modules.sh
           PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache" python3 -m py_compile net-wireless/aic8800d80/files/*.py
           bash net-wireless/aic8800d80/files/prepare-source.sh "$PWD/source" "$PWD/net-wireless/aic8800d80/files"
           # A second invocation must verify the prepared tree and leave it unchanged.
@@ -30,6 +31,9 @@ jobs:
           fdrv_makefile=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
           make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=y | grep -Eq "^CONFIG_USE_WIRELESS_EXT = y$"
           make -s -f "$fdrv_makefile" -pn CONFIG_USE_WIRELESS_EXT=n | grep -Eq "^CONFIG_USE_WIRELESS_EXT = n$"
+          wifi_makefile=source/src/USB/driver_fw/drivers/aic8800/Makefile
+          make -s -f "$wifi_makefile" -pn CONFIG_PLATFORM_GENERIC=y | grep -Fq 'CONFIG_PLATFORM_UBUNTU = y'
+          make -s -f "$wifi_makefile" -pn CONFIG_PLATFORM_GENERIC=n | grep -Fq 'CONFIG_PLATFORM_UBUNTU = n'
 
       - name: Validate ebuild and source layout
         run: |
@@ -53,6 +57,8 @@ jobs:
           grep -Fq 'fix-usb-rx-lifecycle.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r49.ebuild
           grep -Fq 'fix-loader-bulk-rx-length.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r50.ebuild
           grep -Fq 'prepare-source.sh' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r51.ebuild
+          grep -Fq 'build-modules.sh' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r52.ebuild
+          grep -Fq 'CONFIG_PLATFORM_GENERIC=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r52.ebuild
           grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r51.ebuild
           grep -Fq 'validate-source.py' net-wireless/aic8800d80/files/prepare-source.sh
           grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r48.ebuild
