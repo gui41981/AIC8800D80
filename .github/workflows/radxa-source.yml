@@ -63,25 +63,12 @@ jobs:
           test -f source/src/USB/driver_fw/drivers/aic_btusb/Makefile
           test -f source/src/USB/driver_fw/fw/aic8800D80/fw_patch_table_8800d80_u02.bin
           usb_source=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
-          sed -i \
-            -e '/^[[:space:]]*int set_cpu_ret = 0;$/d' \
-            -e '/set_cpu_ret = set_cpus_allowed_ptr(current, cpumask_of(1));/d' \
-            -e '/set_cpu_ret is:%d/d' \
-            -e '/change cpu to:%d/d' \
-            "$usb_source"
           ! grep -Eq 'set_cpus_allowed_ptr|set_cpu_ret' "$usb_source"
           grep -Fq 'CONFIG_TXRX_THREAD_PRIO = y' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
-          usb_rx=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
-          test "$(grep -Fc 'mdelay(100);' "$usb_rx")" -eq 3
-          sed -i \
-            -e '/^[[:space:]]*mdelay(100);$/d' \
-            -e '/usb submit msg rx urb fail:/,/^    return 0;$/ s/^    return 0;$/    return ret;/' \
-            -e '/usb msg rx refill fail/{n;N;s/if (usb_dev->state != USB_UP_ST)\n[[:space:]]*return;/return;/;}' \
-            "$usb_rx"
+          usb_rx="$usb_source"
           ! grep -Fq 'mdelay(100);' "$usb_rx"
           grep -Fq 'return ret;' "$usb_rx"
           grep -Fq 'aicwf_usb_submit_msg_rx_urb(usb_dev, usb_buf)' "$usb_rx"
-          python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/defer-usb-rx-urb-refill.py" "$usb_rx"
           python3 - "$usb_rx" <<'PY'
           import pathlib
           import sys
@@ -101,7 +88,6 @@ jobs:
       - name: Verify FDRV command TX error propagation
         run: |
           cmds=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_cmds.c
-          python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-fdrv-cmd-tx-error.py" "$cmds"
           test "$(grep -Fc 'tx_ret = aicwf_set_cmd_tx(' "$cmds")" -eq 4
           grep -Fq 'if (tx_ret) {' "$cmds"
           grep -Fq 'list_del(&cmd->list);' "$cmds"
@@ -141,9 +127,6 @@ jobs:
         run: |
           fdrv=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv
           cmds="$fdrv/rwnx_cmds.c"
-          python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-cmd-manager-timeout-ownership.py" "$fdrv"
-          python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-cmd-queue-no-poll.py" "$cmds"
-          python3 "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-cmd-queue-cfm-sync.py" "$fdrv"
           python3 -m py_compile "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-cmd-queue-cfm-sync.py"
           python3 - "$cmds" "$fdrv/rwnx_cmds.h" source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c <<'PY'
           import pathlib
