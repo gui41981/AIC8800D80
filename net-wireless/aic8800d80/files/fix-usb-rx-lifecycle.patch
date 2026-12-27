@@ -328,7 +328,8 @@ quiesces receive workers before platform teardown.
  
 -    old_state = usb_dev->state;
 +    old_state = READ_ONCE(usb_dev->state);
-     WRITE_ONCE(usb_dev->state, state);
+-    usb_dev->state = state;
++    WRITE_ONCE(usb_dev->state, state);
  
      if (state == USB_DOWN_ST) {
 -        usb_dev->bus_if->state = BUS_DOWN_ST;
