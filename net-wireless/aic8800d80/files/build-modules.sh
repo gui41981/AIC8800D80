@@ -35,6 +35,15 @@ elif [[ -f "$KDIR/include/generated/autoconf.h" ]]; then
 else
     fatal "kernel configuration headers are missing from $KDIR"
 fi
+if [[ "$CONFIG_USE_WIRELESS_EXT" == y ]]; then
+    if [[ -f "$KDIR/include/config/auto.conf" ]]; then
+        grep -Fq 'CONFIG_CFG80211_WEXT=y' "$KDIR/include/config/auto.conf" ||
+            fatal "WEXT requested but target kernel lacks CONFIG_CFG80211_WEXT"
+    else
+        grep -Fq '#define CONFIG_CFG80211_WEXT 1' "$KDIR/include/generated/autoconf.h" ||
+            fatal "WEXT requested but target kernel lacks CONFIG_CFG80211_WEXT"
+    fi
+fi
 [[ -f "$SOURCE_DIR/.aic8800-prepared-v2" ]] || fatal "run prepare-source.sh before building"
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || fatal "JOBS must be a positive integer"
 [[ "$BUILD_BT" == y || "$BUILD_BT" == n ]] || fatal "BUILD_BT must be y or n"
