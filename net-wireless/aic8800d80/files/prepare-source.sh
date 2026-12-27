@@ -10,7 +10,7 @@ PATCH_DIR=${2:?patch directory required}
 SOURCE_DIR="$(cd "$SOURCE_DIR" && pwd -P)"
 PATCH_DIR="$(cd "$PATCH_DIR" && pwd -P)"
 
-PREPARE_VERSION=1
+PREPARE_VERSION=2
 PREPARED_MARKER="$SOURCE_DIR/.aic8800-prepared-v${PREPARE_VERSION}"
 verify_prepared() {
     local fdrv="$SOURCE_DIR/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv"
@@ -20,6 +20,8 @@ verify_prepared() {
     grep -Fq 'round_down(skb_tailroom(skb), 1024)' "$loader/aicwf_usb.c" || return 1
     grep -Fq 'return -EBUSY;' "$fdrv/rwnx_main.c" || return 1
     grep -Fq 'req->ie_len = sme->ie_len;' "$fdrv/rwnx_msg_tx.c" || return 1
+    grep -Fq 'CONFIG_PLATFORM_GENERIC ?= y' "$SOURCE_DIR/src/USB/driver_fw/drivers/aic8800/Makefile" || return 1
+    grep -Fq 'CONFIG_PLATFORM_GENERIC ?= y' "$SOURCE_DIR/src/USB/driver_fw/drivers/aic_btusb/Makefile" || return 1
     python3 "${PATCH_DIR}/validate-source.py" "$SOURCE_DIR"
 }
 if [[ -e "$PREPARED_MARKER" ]]; then
@@ -92,6 +94,7 @@ prepare_source() {
 
     apply_patch "${PATCH_DIR}/force-kernel-firmware-loader.patch"
     apply_patch "${PATCH_DIR}/force-fdrv-firmware-loader.patch"
+    apply_patch "${PATCH_DIR}/make-platform-generic.patch"
 
     # Keep USB worker scheduling independent of a forced CPU-1 affinity.
     local usb_source="${SOURCE_DIR}/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c"
