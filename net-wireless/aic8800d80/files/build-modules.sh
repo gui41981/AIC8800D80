@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Build the AIC8800D80 USB modules against an arbitrary Linux kernel build tree.
+# Usage: KDIR=... KVER=... ARCH=x86 [CROSS_COMPILE=...] BUILD_BT=y build-modules.sh <prepared-source>
+set -euo pipefail
+
+SOURCE_DIR=${1:?prepared source tree required}
+SOURCE_DIR="$(cd "$SOURCE_DIR" && pwd -P)"
+KDIR=${KDIR:?KDIR must name the target kernel build tree}
+KDIR="$(cd "$KDIR" && pwd -P)"
+KVER=${KVER:?KVER must be the exact target kernel release}
+ARCH=${ARCH:-x86}
+CROSS_COMPILE=${CROSS_COMPILE:-}
+JOBS=${JOBS:-1}
+BUILD_BT=${BUILD_BT:-y}
+CONFIG_PLATFORM_GENERIC=${CONFIG_PLATFORM_GENERIC:-y}
+CONFIG_USE_FW_REQUEST=${CONFIG_USE_FW_REQUEST:-y}
+CONFIG_PREALLOC_RX_SKB=${CONFIG_PREALLOC_RX_SKB:-y}
+CONFIG_PREALLOC_TXQ=${CONFIG_PREALLOC_TXQ:-y}
+CONFIG_TXRX_THREAD_PRIO=${CONFIG_TXRX_THREAD_PRIO:-n}
+CONFIG_USE_WIRELESS_EXT=${CONFIG_USE_WIRELESS_EXT:-n}
+
+fatal() {
+    echo "AIC8800 module build failed: $*" >&2
+    exit 1
+}
+
+[[ -d "$SOURCE_DIR" ]] || fatal "source directory does not exist: $SOURCE_DIR"
+[[ -d "$KDIR" && -f "$KDIR/Makefile" ]] || fatal "kernel build tree is incomplete: $KDIR"
+[[ -f "$SOURCE_DIR/.aic8800-prepared-v2" ]] || fatal "run prepare-source.sh before building"
+[[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || fatal "JOBS must be a positive integer"
+[[ "$BUILD_BT" == y || "$BUILD_BT" == n ]] || fatal "BUILD_BT must be y or n"
+[[ "$CONFIG_PLATFORM_GENERIC" == y || "$CONFIG_PLATFORM_GENERIC" == n ]] || fatal "CONFIG_PLATFORM_GENERIC must be y or n"
+[[ "$CONFIG_USE_WIRELESS_EXT" == y || "$CONFIG_USE_WIRELESS_EXT" == n ]] || fatal "CONFIG_USE_WIRELESS_EXT must be y or n"
+
+WIFI_DIR="$SOURCE_DIR/src/USB/driver_fw/drivers/aic8800"
+BT_DIR="$SOURCE_DIR/src/USB/driver_fw/drivers/aic_btusb"
+[[ -f "$WIFI_DIR/Makefile" ]] || fatal "Wi-Fi module Makefile is missing"
+[[ -f "$BT_DIR/Makefile" ]] || fatal "Bluetooth module Makefile is missing"
+
+# Portage supplies MAKEOPTS; Debian/DKMS and DSM builds can supply JOBS.
+if [[ -n "${MAKEOPTS:-}" ]]; then
+    export MAKEFLAGS="$MAKEOPTS"
+elif [[ -z "${MAKEFLAGS:-}" ]]; then
+    export MAKEFLAGS="-j$JOBS"
+fi
+
+echo "Building AIC8800D80 modules"
+echo "  KDIR=$KDIR"
+echo "  KVER=$KVER ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE"
+echo "  BUILD_BT=$BUILD_BT WEXT=$CONFIG_USE_WIRELESS_EXT JOBS=$JOBS"
+
+make -C "$WIFI_DIR" \
+    KDIR="$KDIR" \
+    KVER="$KVER" \
+    ARCH="$ARCH" \
+    CROSS_COMPILE="$CROSS_COMPILE" \
+    CONFIG_PLATFORM_GENERIC="$CONFIG_PLATFORM_GENERIC" \
+    CONFIG_USE_FW_REQUEST="$CONFIG_USE_FW_REQUEST" \
+    CONFIG_PREALLOC_RX_SKB="$CONFIG_PREALLOC_RX_SKB" \
+    CONFIG_PREALLOC_TXQ="$CONFIG_PREALLOC_TXQ" \
+    CONFIG_TXRX_THREAD_PRIO="$CONFIG_TXRX_THREAD_PRIO" \
+    CONFIG_USE_WIRELESS_EXT="$CONFIG_USE_WIRELESS_EXT"
+
+[[ -s "$WIFI_DIR/aic_load_fw/aic_load_fw.ko" ]] || fatal "aic_load_fw.ko was not produced"
+[[ -s "$WIFI_DIR/aic8800_fdrv/aic8800_fdrv.ko" ]] || fatal "aic8800_fdrv.ko was not produced"
+
+if [[ "$BUILD_BT" == y ]]; then
+    make -C "$BT_DIR" \
+        KDIR="$KDIR" \
+        KVER="$KVER" \
+        ARCH="$ARCH" \
+        CROSS_COMPILE="$CROSS_COMPILE" \
+        CONFIG_PLATFORM_GENERIC="$CONFIG_PLATFORM_GENERIC" \
+        CONFIG_USE_FW_REQUEST="$CONFIG_USE_FW_REQUEST" \
+        CONFIG_AIC8800_BTUSB_SUPPORT=m
+    [[ -s "$BT_DIR/aic_btusb.ko" ]] || fatal "aic_btusb.ko was not produced"
+fi
+
+echo "AIC8800 module build completed"
