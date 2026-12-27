@@ -206,6 +206,9 @@ require("ind->length < offsetof(struct ieee80211_mgmt, u.probe_resp.variable)" i
         "probe response minimum length is not checked")
 
 # WPS PBC/PIN are user-space WSC flows: preserve the complete IE path to and from firmware.
+require(msg_tx.count("/* fall through */") == 2 and "// no break" not in msg_tx,
+        "intentional interface-type switch fallthrough is not explicitly annotated")
+
 connect_start = main.index("static int rwnx_cfg80211_connect(")
 connect_end = main.index("static int rwnx_cfg80211_disconnect(", connect_start)
 connect = main[connect_start:connect_end]

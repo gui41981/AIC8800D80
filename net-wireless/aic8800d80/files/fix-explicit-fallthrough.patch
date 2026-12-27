@@ -1,0 +1,13 @@
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+@@ -619,3 +619,3 @@ int rwnx_send_add_if(struct rwnx_hw *rwnx_hw, const unsigned char *mac,
+     case NL80211_IFTYPE_P2P_CLIENT:
+         add_if_req_param->p2p = true;
+-        // no break
++        /* fall through */
+@@ -632,3 +632,3 @@ int rwnx_send_add_if(struct rwnx_hw *rwnx_hw, const unsigned char *mac,
+     case NL80211_IFTYPE_P2P_GO:
+         add_if_req_param->p2p = true;
+-        // no break
++        /* fall through */
