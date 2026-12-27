@@ -1,42 +1,59 @@
-diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
---- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
-+++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
-@@ -53,11 +53,7 @@
- #ifdef CONFIG_BAND_STEERING
- #include "aicwf_manager.h"
- #endif
+diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_wext_linux.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_wext_linux.c
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_wext_linux.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_wext_linux.c
+@@ -6,11 +6,17 @@
+ #include <net/iw_handler.h>
+ #include <uapi/linux/if_arp.h>
+ #include <linux/vmalloc.h>
++#include <linux/kernel.h>
++#include <linux/mutex.h>
+ #include "aicwf_debug.h"
+ #include "rwnx_msg_tx.h"
+ #include "aicwf_wext_linux.h"
+ #include "rwnx_defs.h"
  
--#ifdef CONFIG_USE_WIRELESS_EXT
--#include "aicwf_wext_linux.h"
--#endif
--
- #ifdef AICWF_SDIO_SUPPORT
- #include "aicwf_sdio.h"
- #endif
-@@ -1841,13 +1837,6 @@
++#ifndef CONFIG_CFG80211_WEXT
++#error "CONFIG_USE_WIRELESS_EXT requires CONFIG_CFG80211_WEXT"
++#endif
++
+ #define WLAN_CAPABILITY_ESS		(1<<0)
+ #define WLAN_CAPABILITY_IBSS	(1<<1)
+ #define WLAN_CAPABILITY_PRIVACY (1<<4)
+@@ -1216,9 +1222,34 @@
+-void aicwf_set_wireless_ext( struct net_device *ndev, struct rwnx_hw *rwnx_hw){
++static DEFINE_MUTEX(aicwf_wext_compat_lock);
++static bool aicwf_wext_compat_ready;
++
++void aicwf_set_wireless_ext(struct net_device *ndev, struct rwnx_hw *rwnx_hw)
++{
++	const struct iw_handler_def *cfg80211_wext = rwnx_hw->wiphy->wext;
++	unsigned int i;
++	unsigned int count;
  
-     dev->hw_features = 0;
+ 	AICWFDBG(LOGINFO, "%s Enter", __func__);
+-	
++
++	mutex_lock(&aicwf_wext_compat_lock);
++	if (!aicwf_wext_compat_ready) {
++		if (cfg80211_wext && cfg80211_wext->standard) {
++			count = min_t(unsigned int, cfg80211_wext->num_standard,
++					      ARRAY_SIZE(aic_handlers));
++			for (i = 0; i < count; i++) {
++				if (!aic_handlers[i])
++					aic_handlers[i] = cfg80211_wext->standard[i];
++			}
++			if (cfg80211_wext->num_standard > ARRAY_SIZE(aic_handlers))
++				AICWFDBG(LOGERROR, "%s cfg80211 WEXT table exceeds AIC handler table", __func__);
++			aicwf_wext_compat_ready = true;
++		} else {
++			AICWFDBG(LOGERROR, "%s cfg80211 WEXT handlers unavailable", __func__);
++		}
++	}
++	mutex_unlock(&aicwf_wext_compat_lock);
++
+ 	init_completion(&rwnx_hw->wext_scan_com);
+ 	INIT_LIST_HEAD(&rwnx_hw->wext_scanre_list);
+-	
++
+ 	ndev->wireless_handlers = (struct iw_handler_def *)&aic_handlers_def;
  }
--
--#ifndef CONFIG_USE_WIRELESS_EXT
--#ifdef CONFIG_WIRELESS_EXT
--    #include <net/iw_handler.h>
--    struct iw_handler_def aic_handlers_def;
--#endif
--#endif
- 
- 
- /*********************************************************************
-@@ -2023,12 +2019,3 @@
-         vif->use_4addr = false;
- 
--#ifdef CONFIG_USE_WIRELESS_EXT
--	aicwf_set_wireless_ext(ndev, rwnx_hw);
--#else
--#ifdef CONFIG_WIRELESS_EXT
--    memset(&aic_handlers_def, 0,sizeof(struct iw_handler_def));
--    ndev->wireless_handlers = (struct iw_handler_def *)&aic_handlers_def;
--#endif
--#endif
--
- #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)

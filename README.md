@@ -59,8 +59,14 @@ The maintained patch series includes:
 - cfg80211 connect-state recovery: an in-flight duplicate request is rejected
   instead of being reported as a successful connection, and synchronous
   submission failures restore the connection state.
-- WEXT compatibility through cfg80211. When the Gentoo `wext` option is
-  enabled, the kernel must provide `CONFIG_CFG80211_WEXT`.
+- WEXT compatibility preserves the AIC handler table and fills only its
+  missing standard ioctls from cfg80211. This retains vendor scan/range
+  handlers while supplying mode, frequency, AP, ESSID and encryption
+  operations for `wpa_supplicant -D wext`. The Gentoo `wext` option requires
+  kernel `CONFIG_CFG80211_WEXT`.
+- USB disconnect and module unload serialize teardown with
+  `aicwf_deinit_sem` in process context. URB completion callbacks only mark
+  disconnect pending; they never sleep on or release that semaphore.
 
 ### WPS
 

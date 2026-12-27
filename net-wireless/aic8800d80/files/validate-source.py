@@ -2,6 +2,7 @@
 """Source-level invariants for the prepared AIC8800D80 driver tree."""
 from pathlib import Path
 import sys
+import re
 
 if len(sys.argv) != 2:
     raise SystemExit("usage: validate-source.py <prepared-source-tree>")
@@ -20,10 +21,25 @@ def require(condition, message):
     if not condition:
         raise AssertionError(message)
 
+def function_body(text, signature):
+    start = text.index(signature)
+    brace = text.index("{", start)
+    depth = 0
+    for pos in range(brace, len(text)):
+        if text[pos] == "{":
+            depth += 1
+        elif text[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start:pos + 1]
+    raise AssertionError(f"unterminated function: {signature}")
+
 txrx = (root / "aicwf_txrxif.c").read_text()
 usb = (root / "aicwf_usb.c").read_text()
 usb_h = (root / "aicwf_usb.h").read_text()
 main = (root / "rwnx_main.c").read_text()
+wext = (root / "aicwf_wext_linux.c").read_text()
+plat = (root / "rwnx_platform.c").read_text()
 rx = (root / "rwnx_rx.c").read_text()
 irqs = (root / "rwnx_irqs.c").read_text()
 defs = (root / "rwnx_defs.h").read_text()
@@ -62,6 +78,64 @@ positions = [stop_rx.index(item) for item in ordered]
 require(positions == sorted(positions), "USB RX stop sequence is out of order")
 require("cancel_work_sync(&usbdev->rx_urb_work)" in usb, "RX refill work is not drained")
 require("cancel_work_sync(&usbdev->msg_rx_urb_work)" in usb, "message refill work is not drained")
+
+# The deinit semaphore is a process-context teardown lock, never an URB lock.
+rx_complete_start = usb.index("static void aicwf_usb_rx_complete")
+rx_complete_end = usb.index("static void aicwf_usb_rx_urb_work", rx_complete_start)
+rx_complete = usb[rx_complete_start:rx_complete_end]
+require("down(&aicwf_deinit_sem)" not in rx_complete,
+        "URB completion attempts to sleep on the deinit semaphore")
+require("up(&aicwf_deinit_sem)" not in rx_complete,
+        "URB completion releases a semaphore it does not own")
+require("WRITE_ONCE(g_rwnx_plat->wait_disconnect_cb, true);" in rx_complete,
+        "URB completion does not publish disconnect-pending state")
+
+bus_stop_start = usb.index("static void aicwf_usb_bus_stop")
+bus_stop_end = usb.index("static void aicwf_usb_deinit", bus_stop_start)
+bus_stop = usb[bus_stop_start:bus_stop_end]
+require("up(&aicwf_deinit_sem)" not in bus_stop,
+        "bus_stop releases the deinit semaphore without acquiring it")
+
+disconnect = function_body(usb, "static void aicwf_usb_disconnect")
+require("down(&aicwf_deinit_sem);" in disconnect,
+        "USB disconnect does not serialize teardown")
+null_start = disconnect.index("if (!usb_dev)")
+null_return = disconnect.index("return;", null_start)
+require("up(&aicwf_deinit_sem);" in disconnect[null_start:null_return],
+        "NULL USB disconnect path leaks the deinit semaphore")
+require(disconnect.count("up(&aicwf_deinit_sem);") == 2,
+        "USB disconnect semaphore ownership is unbalanced")
+require("WRITE_ONCE(g_rwnx_plat->usbdev, NULL);" in disconnect,
+        "USB disconnect leaves a stale platform usbdev pointer")
+
+usb_exit = function_body(usb, "void aicwf_usb_exit(void)")
+require("down(&aicwf_deinit_sem);" in usb_exit and "up(&aicwf_deinit_sem);" in usb_exit,
+        "module exit does not acquire and release the deinit semaphore")
+require("down_timeout" not in usb_exit and "aicwf_deinit_atomic" not in usb_exit,
+        "module exit still uses the racy atomic/timeout handshake")
+require("mdelay(500)" not in usb_exit and "goto deregister" not in usb_exit,
+        "module exit retains the timeout/delay fallback")
+require(usb_exit.index("down(&aicwf_deinit_sem);") <
+        usb_exit.index("aicwf_usb_stop_rx(usb);") <
+        usb_exit.index("rwnx_platform_deinit(usb->rwnx_hw);") <
+        usb_exit.index("aicwf_rx_release(usb->rx_priv);") <
+        usb_exit.index("up(&aicwf_deinit_sem);") <
+        usb_exit.index("usb_deregister(&aicwf_usbdrvr);"),
+        "module-exit semaphore does not cover ordered USB/platform teardown")
+
+require("sema_init(&aicwf_deinit_sem, 1);" in main,
+        "deinit semaphore is not initialized")
+require("aicwf_deinit_atomic" not in main and "aicwf_deinit_atomic" not in usb,
+        "obsolete deinit atomic remains")
+require("READ_ONCE(g_rwnx_plat->wait_disconnect_cb)" in main,
+        "scan path does not read disconnect state safely")
+require("WRITE_ONCE(rwnx_plat->wait_disconnect_cb, false);" in plat,
+        "platform initialization does not reset disconnect state safely")
+require("WRITE_ONCE(g_rwnx_plat->wait_disconnect_cb, false);" in usb,
+        "USB resume does not reset disconnect state safely")
+require("->wait_disconnect_cb =" not in main + usb + plat,
+        "disconnect state still has an unsynchronized plain assignment")
+
 
 # Publish RX readiness only after the platform exists.
 require("smp_store_release(&usbdev->platform_ready, true);" in host,
@@ -193,10 +267,21 @@ require("rwnx_hw->scan_request = NULL;" not in busy_branch,
         "busy scan branch destroys the active request")
 require("rwnx_hw->scanning = 0;" in busy_branch, "busy scan state is not recovered")
 
-# Vendor WEXT handlers are incomplete; cfg80211 supplies the compatibility layer.
-require("aicwf_set_wireless_ext(ndev, rwnx_hw);" not in main,
-        "incomplete vendor WEXT registration remains active")
-require("ndev->wireless_handlers =" not in main, "vendor WEXT handler table remains active")
-require('#include "aicwf_wext_linux.h"' not in main, "vendor WEXT header remains active")
+# Preserve AIC handlers and fill only missing standard WEXT ioctls from cfg80211.
+require('#include "aicwf_wext_linux.h"' in main, "AIC WEXT header was removed")
+require("aicwf_set_wireless_ext(ndev, rwnx_hw);" in main,
+        "AIC WEXT handler registration was removed")
+require("#ifndef CONFIG_CFG80211_WEXT" in wext and
+        "CONFIG_USE_WIRELESS_EXT requires CONFIG_CFG80211_WEXT" in wext,
+        "WEXT build does not fail fast without cfg80211 compatibility")
+require("rwnx_hw->wiphy->wext" in wext, "cfg80211 WEXT handler table is not used")
+require("if (!aic_handlers[i])" in wext and
+        "aic_handlers[i] = cfg80211_wext->standard[i];" in wext,
+        "cfg80211 fallback overwrites or fails to fill the AIC handler table")
+require("ndev->wireless_handlers = (struct iw_handler_def *)&aic_handlers_def;" in wext,
+        "AIC handler table is not registered")
+for ioctl in ("SIOCSIWMODE", "SIOCSIWFREQ", "SIOCSIWAP", "SIOCSIWESSID", "SIOCSIWENCODE"):
+    require(re.search(r"NULL,\s*/\*\s*" + ioctl, wext) is not None,
+            f"expected AIC WEXT handler slot changed unexpectedly: {ioctl}")
 
-print("AIC8800 source invariants verified: USB lifecycle, bounds, WPS IE, connection state, commands and scan state")
+print("AIC8800 source invariants verified: USB semaphore ownership/lifecycle, WEXT fallback, bounds, WPS IE, connection state, commands and scan state")

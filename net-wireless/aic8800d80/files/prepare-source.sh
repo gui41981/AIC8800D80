@@ -10,8 +10,16 @@ PATCH_DIR=${2:?patch directory required}
 SOURCE_DIR="$(cd "$SOURCE_DIR" && pwd -P)"
 PATCH_DIR="$(cd "$PATCH_DIR" && pwd -P)"
 
-PREPARE_VERSION=2
+PREPARE_VERSION=3
 PREPARED_MARKER="$SOURCE_DIR/.aic8800-prepared-v${PREPARE_VERSION}"
+
+for old_marker in "$SOURCE_DIR"/.aic8800-prepared-v*; do
+    [[ -e "$old_marker" ]] || continue
+    [[ "$old_marker" == "$PREPARED_MARKER" ]] && continue
+    echo "source tree has an older AIC8800 preparation marker: ${old_marker##*/}" >&2
+    echo "unpack a pristine pinned source tree before preparation version ${PREPARE_VERSION}" >&2
+    exit 1
+done
 verify_prepared() {
     local fdrv="$SOURCE_DIR/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv"
     local loader="$SOURCE_DIR/src/USB/driver_fw/drivers/aic8800/aic_load_fw"
@@ -174,7 +182,7 @@ prepare_source() {
         apply_patch "${PATCH_DIR}/fix-usb-rx-lifecycle.patch"
         # Avoid host-controller packet rounding writing beyond firmware-loader skb tailroom.
         apply_patch "${PATCH_DIR}/fix-loader-bulk-rx-length.patch"
-        # URB completion callbacks run in atomic context: never wait on the deinit semaphore there.
+        # Keep semaphore ownership in process context; URB completions only publish disconnect state.
         apply_patch "${PATCH_DIR}/fix-usb-suspend-reboot-hang.patch"
 apply_patch "${PATCH_DIR}/usb-async-cmd-worker-only.patch"
 apply_patch "${PATCH_DIR}/usb-async-cmd-serialize.patch"
@@ -241,7 +249,7 @@ apply_patch "${PATCH_DIR}/usb-async-cmd-serialize.patch"
     apply_patch "${PATCH_DIR}/fix-fdrv-tx-cfm-length.patch"
     # cfg80211 key callbacks changed from bool pairwise to nl80211_key_type in Linux 7.4.
     apply_patch "${PATCH_DIR}/fix-linux-7.4-cfg80211-key-type.patch"
-    # Let cfg80211 provide the complete WEXT compatibility layer to wpa_supplicant.
+    # Preserve AIC WEXT handlers and fill their missing standard ioctls from cfg80211.
     apply_patch "${PATCH_DIR}/use-cfg80211-wext-compat.patch"
     # Never report a connect request as successful when no firmware request was sent.
     apply_patch "${PATCH_DIR}/fix-connect-state-recovery.patch"
