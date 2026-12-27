@@ -73,6 +73,7 @@ jobs:
 
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-lifecycle.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-loader-bulk-rx-length.patch"
           python3 - <<'PY'
           from pathlib import Path
 
@@ -85,6 +86,7 @@ jobs:
           irqs = (root / "rwnx_irqs.c").read_text()
           defs = (root / "rwnx_defs.h").read_text()
           host = (root / "usb_host.c").read_text()
+          loader = Path("source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicwf_usb.c").read_text()
 
           # RX callbacks must be quiesced before platform state is destroyed;
           # reorder state is released only after platform teardown has walked it.
@@ -115,6 +117,11 @@ jobs:
           assert "aicwf_usb_platform_ready(rx_priv_tmp->usbdev)" in rx
           assert "aicwf_usb_msg_ready(usb)" in txrx
           assert "bool platform_ready;" in usb_h and "bool msg_ready;" in usb_h
+          loader_start = loader.index("static int aicwf_usb_submit_rx_urb(")
+          loader_end = loader.index("static void aicwf_usb_rx_submit_all_urb(", loader_start)
+          loader_submit = loader[loader_start:loader_end]
+          assert "round_down(skb_tailroom(skb), 1024)" in loader_submit
+          assert "skb_tailroom(skb), aicwf_usb_rx_complete" not in loader_submit
 
           # rwnx_task must not touch TX queues before they and tx_lock are initialized.
           assert "bool task_ready;" in defs
@@ -282,6 +289,7 @@ jobs:
           grep -Fq 'fix-stale-scan-busy.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r40.ebuild
           grep -Fq 'fix-connect-state-recovery.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r48.ebuild
           grep -Fq 'fix-usb-rx-lifecycle.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r49.ebuild
+          grep -Fq 'fix-loader-bulk-rx-length.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r50.ebuild
           grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r48.ebuild
           grep -Fq 'ret = PTR_ERR(bus_if->busrx_thread);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
           grep -Fq 'vfree(usb_dev->usb_rx_buf);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
