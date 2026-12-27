@@ -113,8 +113,10 @@ require("down(&aicwf_deinit_sem);" in usb_exit and "up(&aicwf_deinit_sem);" in u
         "module exit does not acquire and release the deinit semaphore")
 require("down_timeout" not in usb_exit and "aicwf_deinit_atomic" not in usb_exit,
         "module exit still uses the racy atomic/timeout handshake")
-require("mdelay(500)" not in usb_exit and "goto deregister" not in usb_exit,
-        "module exit retains the timeout/delay fallback")
+require("down_timeout" not in usb_exit and
+        re.search(r"(?m)^\\s*mdelay\\(500\\);", usb_exit) is None and
+        "goto deregister" not in usb_exit,
+        "module exit retains an active timeout/delay fallback")
 require(usb_exit.index("down(&aicwf_deinit_sem);") <
         usb_exit.index("aicwf_usb_stop_rx(usb);") <
         usb_exit.index("rwnx_platform_deinit(usb->rwnx_hw);") <

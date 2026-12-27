@@ -56,14 +56,14 @@ jobs:
           grep -Fq 'fix-connect-state-recovery.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r48.ebuild
           grep -Fq 'fix-usb-rx-lifecycle.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r49.ebuild
           grep -Fq 'fix-loader-bulk-rx-length.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r50.ebuild
-          grep -Fq 'prepare-source.sh' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r57.ebuild
-          grep -Fq 'build-modules.sh' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r57.ebuild
-          grep -Fq 'CONFIG_PLATFORM_GENERIC=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r57.ebuild
-          grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r57.ebuild
+          grep -Fq 'prepare-source.sh' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r58.ebuild
+          grep -Fq 'build-modules.sh' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r58.ebuild
+          grep -Fq 'CONFIG_PLATFORM_GENERIC=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r58.ebuild
+          grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r58.ebuild
           grep -Fq 'validate-source.py' net-wireless/aic8800d80/files/prepare-source.sh
           grep -Fq 'cfg80211_wext->standard[i]' net-wireless/aic8800d80/files/use-cfg80211-wext-compat.patch
           grep -Fq 'down(&aicwf_deinit_sem);' net-wireless/aic8800d80/files/fix-usb-suspend-reboot-hang.patch
-          grep -Fq '.aic8800-prepared-v6' net-wireless/aic8800d80/files/build-modules.sh
+          grep -Fq '.aic8800-prepared-v7' net-wireless/aic8800d80/files/build-modules.sh
           ! grep -Fq '.aic8800-prepared-v3' net-wireless/aic8800d80/files/build-modules.sh
           grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r48.ebuild
           grep -Fq 'ret = PTR_ERR(bus_if->busrx_thread);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c

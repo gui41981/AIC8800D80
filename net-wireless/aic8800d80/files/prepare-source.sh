@@ -10,7 +10,7 @@ PATCH_DIR=${2:?patch directory required}
 SOURCE_DIR="$(cd "$SOURCE_DIR" && pwd -P)"
 PATCH_DIR="$(cd "$PATCH_DIR" && pwd -P)"
 
-PREPARE_VERSION=6
+PREPARE_VERSION=7
 PREPARED_MARKER="$SOURCE_DIR/.aic8800-prepared-v${PREPARE_VERSION}"
 
 for old_marker in "$SOURCE_DIR"/.aic8800-prepared-v*; do
