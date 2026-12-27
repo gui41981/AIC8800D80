@@ -43,12 +43,12 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c b/src
                      memcpy(msg, data, aggr_len + 4);
  
 -                    if(((*(msg + 2) & 0x7f) == USB_TYPE_CFG_CMD_RSP) && (rx_priv->usbdev->bus_if->state != (int)USB_DOWN_ST))
--                        rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, (struct ipc_e2a_msg *)(msg + 4));
+-                        aicwf_usb_rx_handle_msg(rx_priv->usbdev, (struct ipc_e2a_msg *)(msg + 4));
 +                    if (((*(msg + 2) & 0x7f) == USB_TYPE_CFG_CMD_RSP) &&
 +                        (rx_priv->usbdev->bus_if->state != (int)USB_DOWN_ST)) {
 +                        struct ipc_e2a_msg *ipc = (struct ipc_e2a_msg *)(msg + 4);
 +                        if (ipc->param_len <= aggr_len - offsetof(struct ipc_e2a_msg, param))
-+                            rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, ipc);
++                            aicwf_usb_rx_handle_msg(rx_priv->usbdev, ipc);
 +                        else
 +                            txrx_err("invalid IPC parameter length %u (message %u)\n",
 +                                     ipc->param_len, aggr_len);
