@@ -2,6 +2,7 @@
 """Preserve synchronous confirmation semantics without polling the command queue."""
 from pathlib import Path
 import sys
+import re
 
 root = Path(sys.argv[1])
 header = root / "rwnx_cmds.h"
@@ -94,18 +95,40 @@ if "cmd->e2a_msg != NULL && !list_empty(&cmd_mgr->cmds)" in queue:
     raise SystemExit("Premature confirmation deferral remains")
 c = c[:start] + queue + c[end:]
 
-# Every queue removal must wake synchronous confirmation senders when the
-# last queued command is removed. These edits are made while cmd_mgr->lock
-# is held in each existing removal path.
-needle = "cmd_mgr->queue_sz--;"
-count = c.count(needle)
+# Brace guarded decrements first; the following wakeup block belongs to that
+# queue-removal operation and must not be visually mistaken for an if body.
+guarded = re.compile(
+    r"(?m)^([ \t]*)if \(cmd_mgr->queue_sz > 0\)\n([ \t]*)cmd_mgr->queue_sz--;"
+)
+c, guarded_count = guarded.subn(
+    lambda match: (
+        f"{match.group(1)}if (cmd_mgr->queue_sz > 0) {{\n"
+        f"{match.group(2)}cmd_mgr->queue_sz--;\n"
+        f"{match.group(1)}}}"
+    ),
+    c,
+)
+if guarded_count < 1:
+    raise SystemExit("No guarded queue-size decrement was found to brace")
+
+# Every queue removal wakes synchronous confirmation senders when the queue
+# becomes empty. Keep the notification inside the same critical section.
+decrement = re.compile(r"(?m)^([ \t]*)cmd_mgr->queue_sz--;[ \t]*$")
+def add_empty_wakeup(match):
+    indent = match.group(1)
+    return (
+        f"{indent}cmd_mgr->queue_sz--;\n"
+        f"{indent}if (cmd_mgr->queue_sz == 0) {{\n"
+        f"{indent}    wake_up_all(&cmd_mgr->queue_empty_wait);\n"
+        f"{indent}}}"
+    )
+
+c, count = decrement.subn(add_empty_wakeup, c)
 if count < 3:
     raise SystemExit(f"Expected at least three queue removal paths, found {count}")
-c = c.replace(needle, needle + "\n            if (cmd_mgr->queue_sz == 0)\n                wake_up_all(&cmd_mgr->queue_empty_wait);")
+if re.search(r"(?m)^[ \t]*if \(cmd_mgr->queue_sz > 0\)\n[ \t]*cmd_mgr->queue_sz--;", c):
+    raise SystemExit("An unbraced queue-size decrement remains")
 
-needle = "if (cmd_mgr->queue_sz > 0)\n                cmd_mgr->queue_sz--;"
-if needle in c:
-    c = c.replace(needle, needle + "\n            if (cmd_mgr->queue_sz == 0)\n                wake_up_all(&cmd_mgr->queue_empty_wait);")
 needle = "cmd_mgr->state = RWNX_CMD_MGR_STATE_DEINIT;"
 if needle in c:
     c = c.replace(needle, needle + "\n        wake_up_all(&cmd_mgr->queue_empty_wait);")

@@ -46,6 +46,7 @@ defs = (root / "rwnx_defs.h").read_text()
 msg_tx = (root / "rwnx_msg_tx.c").read_text()
 msg_rx = (root / "rwnx_msg_rx.c").read_text()
 cmds = (root / "rwnx_cmds.c").read_text()
+priv_cmd = (root / "aic_priv_cmd.c").read_text()
 host = (root / "usb_host.c").read_text()
 loader_usb = (loader_root / "aicwf_usb.c").read_text()
 loader_rx = (loader_root / "aic_txrxif.c").read_text()
@@ -250,6 +251,12 @@ require("if (reqcfm && ret)" in send_fn, "synchronous confirmation ownership is 
 require("rwnx_msg_free(rwnx_hw, msg_params);" in send_fn and "rwnx_cmd_free(cmd);" in send_fn,
         "command send cleanup is incomplete")
 require("kfree(cmd->a2e_msg);" in cmds, "command-owned message buffer is not freed")
+require(cmds.count("wake_up_all(&cmd_mgr->queue_empty_wait);") >= 3,
+        "queue removals do not wake synchronous confirmation waiters")
+require(re.search(r"(?m)^[ \t]*if \(cmd_mgr->queue_sz > 0\)\n[ \t]*cmd_mgr->queue_sz--;", cmds) is None,
+        "queue-size decrement remains unbraced")
+require("#include <linux/vmalloc.h>" in priv_cmd,
+        "private-command vmalloc declarations are missing for older kernels")
 
 # Scan state must recover without discarding a live request on a busy retry.
 scan_start = main.index("static int rwnx_cfg80211_scan")
