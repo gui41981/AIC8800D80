@@ -3,7 +3,7 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
-@@ -82,115 +82,107 @@
+@@ -82,114 +82,106 @@
 -int aicwf_bus_init(uint bus_hdrlen, struct device *dev)
 -{
 -    int ret = 0;
