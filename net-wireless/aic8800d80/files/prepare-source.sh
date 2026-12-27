@@ -20,6 +20,7 @@ verify_prepared() {
     grep -Fq 'round_down(skb_tailroom(skb), 1024)' "$loader/aicwf_usb.c" &&
     grep -Fq 'return -EBUSY;' "$fdrv/rwnx_main.c" &&
     grep -Fq 'req->ie_len = sme->ie_len;' "$fdrv/rwnx_msg_tx.c"
+    python3 "${PATCH_DIR}/validate-source.py" "$SOURCE_DIR"
 }
 if [[ -e "$PREPARED_MARKER" ]]; then
     verify_prepared || { echo "prepared-source marker exists but final invariants are missing" >&2; exit 1; }
