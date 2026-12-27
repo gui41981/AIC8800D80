@@ -270,7 +270,7 @@ jobs:
       - name: Install kernel build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev xz-utils curl python3 patch gcc-11 g++-11
+          sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev dwarves xz-utils curl python3 patch gcc-11 g++-11
           if [ "${{ matrix.bits }}" = "32" ]; then
             sudo apt-get install -y gcc-11-multilib g++-11-multilib libc6-dev-i386
           fi
@@ -315,7 +315,7 @@ jobs:
         run: |
           bash net-wireless/aic8800d80/files/build-modules.sh "$PWD/source"
           if [ "${{ matrix.bits }}" = "32" ]; then
-            readelf -h source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aic8800_fdrv.ko | grep -Fq 'Class:                             ELF32'
+            readelf -h source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aic8800_fdrv.ko | grep -Eq 'Class:[[:space:]]+ELF32'
           else
-            readelf -h source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aic8800_fdrv.ko | grep -Fq 'Class:                             ELF64'
+            readelf -h source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aic8800_fdrv.ko | grep -Eq 'Class:[[:space:]]+ELF64'
           fi
