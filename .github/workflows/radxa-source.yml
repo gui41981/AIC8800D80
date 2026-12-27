@@ -149,12 +149,12 @@ jobs:
 
           source = Path("source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c").read_text()
           start = source.index("static int rwnx_cfg80211_connect(")
-          end = source.index("\\nstatic int rwnx_cfg80211_disconnect(", start)
+          end = source.index("\nstatic int rwnx_cfg80211_disconnect(", start)
           connect = source[start:end]
 
           # A duplicate/in-flight request must be rejected, never acknowledged as success.
           guard = connect.index("RWNX_DRV_STATUS_DISCONNECTING")
-          guard_end = connect.index("\\n\\t}", guard)
+          guard_end = connect.index("\n\t}", guard)
           assert "return -EBUSY;" in connect[guard:guard_end]
           assert "return 0;" not in connect[guard:guard_end]
 
