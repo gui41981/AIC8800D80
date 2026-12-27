@@ -38,12 +38,14 @@ fatal() {
 
 apply_patch() {
     local patch_file="$1"
-    [[ -s "$patch_file" ]] || fatal "missing or empty patch: $patch_file"
-    # A complete reverse dry-run means this exact patch is already present.
-    if patch --dry-run --batch --reverse -p1 -d "$SOURCE_DIR" -i "$patch_file" >/dev/null 2>&1; then
-        echo "already applied: $(basename "$patch_file")"
-        return 0
-    fi
+    [[ -f "$patch_file" ]] || fatal "missing patch: $patch_file"
+    [[ -s "$patch_file" ]] || return 0
+    # Some Debian patch files contain no USB hunks; do not treat header-only
+    # filtered patches as proof that a patch was previously applied.
+    grep -q '^@@' "$patch_file" || return 0
+    # --forward is idempotent for already-applied hunks and applies remaining
+    # hunks after an interrupted preparation. The full-run marker handles a
+    # second invocation without repeating source transformations.
     patch --batch --forward -p1 -d "$SOURCE_DIR" -i "$patch_file" ||
         fatal "patch did not apply cleanly: $patch_file"
 }
