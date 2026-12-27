@@ -1,9 +1,8 @@
 # AIC8800D80 Linux driver integration
 
 This repository is the source of truth for the AIC8800D80 Linux driver
-integration and its distribution packaging. The implementation is being
-separated from Gentoo-specific packaging so the same prepared driver can be
-built for different kernel trees and toolchains.
+integration and its distribution packaging. The source preparation pipeline is now shared with the Gentoo ebuild; module-build
+and distribution packaging adapters are the next separation step.
 
 ## Source lineage
 
@@ -26,8 +25,10 @@ built for different kernel trees and toolchains.
 
 The driver code must not assume Gentoo, Portage, OpenRC, a particular CPU word
 size, or a fixed kernel release. Distribution-specific dependencies belong in
-packaging adapters. Kernel version, `ARCH`, `CROSS_COMPILE`, compiler and
-kernel build directory must be explicit build inputs.
+packaging adapters. The shared preparation script is in place; the generic
+module-build interface still needs to expose `KDIR`, `ARCH`, `CROSS_COMPILE`,
+compiler and kernel release as explicit inputs. The current Gentoo ebuild still
+supplies Gentoo-specific build defaults.
 
 ## Modules and firmware
 
@@ -73,16 +74,17 @@ association still requires hardware validation.
 ## Gentoo packaging
 
 The current Gentoo adapter is
-`net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r50.ebuild`. It applies the
-shared USB patch series to the pinned Radxa source and builds the three
-modules. The ebuild remains a packaging adapter, not the definition of the
-driver's architecture.
+`net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r51.ebuild`. It calls
+`files/prepare-source.sh`, which applies the shared patch series and source
+transformations without Portage-specific commands. The same script can be
+called by Debian/DKMS and DSM packaging. The ebuild then builds and installs the
+three modules using Gentoo's kernel-module integration.
 
 ## Validation boundaries
 
 GitHub Actions currently checks:
 
-- application of the selected upstream and repository patch series in order;
+- application of the selected upstream and repository patch series through the same shared preparation script used by Gentoo; repeated invocation of that script;
 - ebuild shell syntax, source layout and Manifest digests;
 - source invariants for USB readiness/teardown, command ownership, connection
   state and WPS IE transport;
