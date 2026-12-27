@@ -114,7 +114,7 @@ require("down(&aicwf_deinit_sem);" in usb_exit and "up(&aicwf_deinit_sem);" in u
 require("down_timeout" not in usb_exit and "aicwf_deinit_atomic" not in usb_exit,
         "module exit still uses the racy atomic/timeout handshake")
 require("down_timeout" not in usb_exit and
-        re.search(r"(?m)^\\s*mdelay\\(500\\);", usb_exit) is None and
+        not any(line.lstrip().startswith("mdelay(500);") for line in usb_exit.splitlines()) and
         "goto deregister" not in usb_exit,
         "module exit retains an active timeout/delay fallback")
 require(usb_exit.index("down(&aicwf_deinit_sem);") <
