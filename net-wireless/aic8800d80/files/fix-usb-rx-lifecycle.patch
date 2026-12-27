@@ -318,7 +318,7 @@ quiesces receive workers before platform teardown.
  void aicwf_frame_queue_init(struct frame_queue *pq, int num_prio, int max_len);
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
-@@ -1623,18 +1623,18 @@ static void aicwf_usb_state_change(struct aic_usb_dev *usb_dev, int state)
+@@ -1623,17 +1623,17 @@ static void aicwf_usb_state_change(struct aic_usb_dev *usb_dev, int state)
  {
      int old_state;
  
