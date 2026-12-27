@@ -72,6 +72,63 @@ jobs:
           ! grep -Fq 'mdelay(100);' "$msg_tx"
 
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-probe-lifecycle.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-usb-rx-lifecycle.patch"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv")
+          txrx = (root / "aicwf_txrxif.c").read_text()
+          usb = (root / "aicwf_usb.c").read_text()
+          usb_h = (root / "aicwf_usb.h").read_text()
+          main = (root / "rwnx_main.c").read_text()
+          rx = (root / "rwnx_rx.c").read_text()
+          irqs = (root / "rwnx_irqs.c").read_text()
+          defs = (root / "rwnx_defs.h").read_text()
+          host = (root / "usb_host.c").read_text()
+
+          # RX callbacks must be quiesced before platform state is destroyed;
+          # reorder state is released only after platform teardown has walked it.
+          start = txrx.index("void aicwf_bus_deinit(")
+          end = txrx.index("void aicwf_frame_tx(", start)
+          bus_deinit = txrx[start:end]
+          stop = bus_deinit.index("aicwf_usb_stop_rx(usb);")
+          platform = bus_deinit.index("rwnx_platform_deinit(usb->rwnx_hw);")
+          release = bus_deinit.index("aicwf_rx_release(usb->rx_priv);")
+          assert stop < platform < release
+
+          # Stop submissions, close both readiness gates, cancel URBs, then join RX workers.
+          start = usb.index("void aicwf_usb_stop_rx(")
+          end = usb.index("static void aicwf_usb_deinit(", start)
+          stop_rx = usb[start:end]
+          ordered = [
+              "aicwf_bus_stop(usb->bus_if);",
+              "smp_store_release(&usb->platform_ready, false);",
+              "smp_store_release(&usb->msg_ready, false);",
+              "aicwf_usb_cancel_all_urbs(usb);",
+              "aicwf_rx_stop(usb->rx_priv);",
+          ]
+          positions = [stop_rx.index(item) for item in ordered]
+          assert positions == sorted(positions)
+
+          # Publish RX readiness only after the platform exists; do not deliver early data.
+          assert "smp_store_release(&usbdev->platform_ready, true);" in host
+          assert "aicwf_usb_platform_ready(rx_priv_tmp->usbdev)" in rx
+          assert "aicwf_usb_msg_ready(usb)" in txrx
+          assert "bool platform_ready;" in usb_h and "bool msg_ready;" in usb_h
+
+          # rwnx_task must not touch TX queues before they and tx_lock are initialized.
+          assert "bool task_ready;" in defs
+          assert "if (!smp_load_acquire(&rwnx_hw->task_ready))" in irqs
+          tasklet_init = main.index("tasklet_init(&rwnx_hw->task")
+          hw_publish = main.index("rwnx_plat->usbdev->rwnx_hw = rwnx_hw")
+          tx_lock = main.index("spin_lock_init(&rwnx_hw->tx_lock)")
+          task_ready = main.index("smp_store_release(&rwnx_hw->task_ready, true)")
+          assert tasklet_init < hw_publish < tx_lock < task_ready
+          msg_ready = main.index("smp_store_release(&rwnx_hw->usbdev->msg_ready, true)")
+          ic_init = main.index("rwnx_ic_system_init(rwnx_hw)")
+          assert msg_ready < ic_init
+          print("USB RX readiness and staged teardown verified")
+          PY
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-worker-only.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-serialize.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-nonblock-cmd-lifetime.patch"
@@ -224,6 +281,7 @@ jobs:
           grep -Fq 'fix-stale-scan-busy.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r32.ebuild
           grep -Fq 'fix-stale-scan-busy.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r40.ebuild
           grep -Fq 'fix-connect-state-recovery.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r48.ebuild
+          grep -Fq 'fix-usb-rx-lifecycle.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r49.ebuild
           grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r48.ebuild
           grep -Fq 'ret = PTR_ERR(bus_if->busrx_thread);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
           grep -Fq 'vfree(usb_dev->usb_rx_buf);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
