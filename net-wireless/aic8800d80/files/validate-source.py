@@ -33,6 +33,10 @@ cmds = (root / "rwnx_cmds.c").read_text()
 host = (root / "usb_host.c").read_text()
 loader_usb = (loader_root / "aicwf_usb.c").read_text()
 loader_rx = (loader_root / "aic_txrxif.c").read_text()
+wifi_make = (src / "src/USB/driver_fw/drivers/aic8800/Makefile").read_text()
+fdrv_make = (root / "Makefile").read_text()
+loader_make = (loader_root / "Makefile").read_text()
+bt_make = (src / "src/USB/driver_fw/drivers/aic_btusb/Makefile").read_text()
 
 # USB teardown: stop RX delivery before platform teardown, release RX state after.
 start = txrx.index("void aicwf_bus_deinit(")
@@ -82,6 +86,14 @@ require(tasklet_init < hw_publish < tx_lock < task_ready,
 msg_ready = main.index("smp_store_release(&rwnx_hw->usbdev->msg_ready, true)")
 ic_init = main.index("rwnx_ic_system_init(rwnx_hw)")
 require(msg_ready < ic_init, "command RX is enabled before command setup")
+
+# Distribution-neutral build selection maps to the historical C preprocessor define.
+require("CONFIG_PLATFORM_GENERIC ?= y" in wifi_make, "generic Linux build option is missing from Wi-Fi parent")
+require("export CONFIG_PLATFORM_UBUNTU = y" in wifi_make and "export CONFIG_PLATFORM_UBUNTU = n" in wifi_make,
+        "Wi-Fi parent does not map generic selection to the legacy platform define")
+require("CONFIG_PLATFORM_GENERIC ?= y" in fdrv_make and "CONFIG_PLATFORM_GENERIC ?= y" in loader_make,
+        "FDRV/loader Makefiles do not expose the generic build option")
+require("CONFIG_PLATFORM_GENERIC ?= y" in bt_make, "Bluetooth Makefile does not expose the generic build option")
 
 # Firmware-loader bulk IN requests must not exceed skb tailroom after packet rounding.
 start = loader_usb.index("static int aicwf_usb_submit_rx_urb(")
