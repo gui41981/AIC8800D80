@@ -10,7 +10,7 @@ PATCH_DIR=${2:?patch directory required}
 SOURCE_DIR="$(cd "$SOURCE_DIR" && pwd -P)"
 PATCH_DIR="$(cd "$PATCH_DIR" && pwd -P)"
 
-PREPARE_VERSION=13
+PREPARE_VERSION=14
 PREPARED_MARKER="$SOURCE_DIR/.aic8800-prepared-v${PREPARE_VERSION}"
 
 for old_marker in "$SOURCE_DIR"/.aic8800-prepared-v*; do
@@ -258,7 +258,7 @@ apply_patch "${PATCH_DIR}/usb-async-cmd-serialize.patch"
     apply_patch "${PATCH_DIR}/fix-stale-scan-busy.patch"
     apply_patch "${PATCH_DIR}/fix-sched-scan-request-memory.patch"
     apply_patch "${PATCH_DIR}/fix-close-on-usb-shutdown.patch"
-    apply_patch "${PATCH_DIR}/fix-explicit-fallthrough.patch"
+    python3 "${PATCH_DIR}/fix-explicit-fallthrough.py" "${SOURCE_DIR}"
     apply_patch "${PATCH_DIR}/fix-priv-cmd-vmalloc-include.patch"
 
     verify_prepared || fatal "prepared source does not satisfy final invariants"
