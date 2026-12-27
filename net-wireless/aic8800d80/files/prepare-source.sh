@@ -7,6 +7,8 @@ SOURCE_DIR=${1:?source tree required}
 PATCH_DIR=${2:?patch directory required}
 [[ -d "$SOURCE_DIR" ]] || { echo "missing source tree: $SOURCE_DIR" >&2; exit 1; }
 [[ -d "$PATCH_DIR" ]] || { echo "missing patch directory: $PATCH_DIR" >&2; exit 1; }
+SOURCE_DIR="$(cd "$SOURCE_DIR" && pwd -P)"
+PATCH_DIR="$(cd "$PATCH_DIR" && pwd -P)"
 
 PREPARE_VERSION=1
 PREPARED_MARKER="$SOURCE_DIR/.aic8800-prepared-v${PREPARE_VERSION}"
