@@ -68,7 +68,7 @@ jobs:
           grep -Fq 'down(&aicwf_deinit_sem);' net-wireless/aic8800d80/files/fix-usb-suspend-reboot-hang.patch
           grep -Fq '.aic8800-prepared-v11' net-wireless/aic8800d80/files/build-modules.sh
           ! grep -Fq '.aic8800-prepared-v10' net-wireless/aic8800d80/files/build-modules.sh
-          grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r48.ebuild
+          grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r62.ebuild
           grep -Fq 'ret = PTR_ERR(bus_if->busrx_thread);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
           grep -Fq 'vfree(usb_dev->usb_rx_buf);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
           test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
@@ -89,13 +89,19 @@ jobs:
           start = source.index("static void aicwf_usb_rx_complete(struct urb *urb)\n{")
           end = source.index("\n#else\nstatic void aicwf_usb_rx_complete(struct urb *urb)", start)
           callback = source[start:end]
-          assert "aicwf_usb_rx_submit_all_urb_(usb_dev);" not in callback
-          assert callback.count("schedule_work(&usb_dev->rx_urb_work);") == 5
+          rx_submit_all = "aicwf_usb_rx_submit_all_urb_(usb_dev);" in callback
+          rx_work_count = callback.count("schedule_work(&usb_dev->rx_urb_work);")
+          print(f"RX callback: submit_all={rx_submit_all}, schedule_work_count={rx_work_count}")
+          assert not rx_submit_all, "RX callback resubmits URBs synchronously"
+          assert rx_work_count == 5, f"unexpected RX work scheduling count: {rx_work_count}"
           start = source.index("static void aicwf_usb_msg_rx_complete(struct urb *urb)\n{")
           end = source.index("\n#endif\n\n#ifdef CONFIG_PREALLOC_RX_SKB", start)
           callback = source[start:end]
-          assert "aicwf_usb_msg_rx_submit_all_urb_(usb_dev);" not in callback
-          assert callback.count("schedule_work(&usb_dev->msg_rx_urb_work);") == 9
+          msg_submit_all = "aicwf_usb_msg_rx_submit_all_urb_(usb_dev);" in callback
+          msg_work_count = callback.count("schedule_work(&usb_dev->msg_rx_urb_work);")
+          print(f"Message RX callback: submit_all={msg_submit_all}, schedule_work_count={msg_work_count}")
+          assert not msg_submit_all, "message RX callback resubmits URBs synchronously"
+          assert msg_work_count == 9, f"unexpected message RX work scheduling count: {msg_work_count}"
           PY
 
       - name: Verify FDRV command TX error propagation
