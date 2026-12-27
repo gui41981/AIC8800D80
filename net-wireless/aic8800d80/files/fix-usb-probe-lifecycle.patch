@@ -171,7 +171,7 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 +        AICWFDBG(LOGERROR, "aicwf_bustx_thread run fail: %d\\n", ret);
 +    }
 +
-++    /*
++    /*
 +     * The worker completions were initialized before kthread_run().
 +     * Completion tokens are retained even if a worker has not started yet;
 +     * there is no need to poll task->__state or wait for scheduler state.
