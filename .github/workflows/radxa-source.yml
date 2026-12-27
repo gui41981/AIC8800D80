@@ -37,6 +37,7 @@ jobs:
 
       - name: Validate ebuild and source layout
         run: |
+          set -x
           for ebuild in net-wireless/aic8800d80/*.ebuild; do
             bash -n "$ebuild"
           done
