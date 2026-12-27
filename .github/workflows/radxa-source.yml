@@ -143,6 +143,29 @@ jobs:
           # WEXT must go through cfg80211's complete compatibility layer;
           # the vendor shim overrides it with an incomplete scan-only table.
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/use-cfg80211-wext-compat.patch"
+          patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/fix-connect-state-recovery.patch"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c").read_text()
+          start = source.index("static int rwnx_cfg80211_connect(")
+          end = source.index("\\nstatic int rwnx_cfg80211_disconnect(", start)
+          connect = source[start:end]
+
+          # A duplicate/in-flight request must be rejected, never acknowledged as success.
+          guard = connect.index("RWNX_DRV_STATUS_DISCONNECTING")
+          guard_end = connect.index("\\n\\t}", guard)
+          assert "return -EBUSY;" in connect[guard:guard_end]
+          assert "return 0;" not in connect[guard:guard_end]
+
+          # A failed firmware submission must roll back the driver's local state.
+          send = connect.index("error = rwnx_send_sm_connect_req(")
+          rollback = connect.index("rwnx_set_conn_state(", send)
+          failure_return = connect.index("return error;", rollback)
+          assert send < rollback < failure_return
+          assert "rwnx_vif->sta.is_roam ? RWNX_DRV_STATUS_CONNECTED : RWNX_DRV_STATUS_DISCONNECTED" in connect[rollback:failure_return]
+          print("cfg80211 connect-state recovery verified")
+          PY
           fdrv_makefile=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
           fdrv_main=source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
           ! grep -Fq 'aicwf_set_wireless_ext(ndev, rwnx_hw);' "$fdrv_main"
@@ -200,6 +223,8 @@ jobs:
           grep -Fq 'fix-nonblock-cmd-lifetime.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r30.ebuild
           grep -Fq 'fix-stale-scan-busy.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r32.ebuild
           grep -Fq 'fix-stale-scan-busy.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r40.ebuild
+          grep -Fq 'fix-connect-state-recovery.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r48.ebuild
+          grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r48.ebuild
           grep -Fq 'ret = PTR_ERR(bus_if->busrx_thread);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
           grep -Fq 'vfree(usb_dev->usb_rx_buf);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
           test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
