@@ -26,7 +26,7 @@ fatal() {
 
 [[ -d "$SOURCE_DIR" ]] || fatal "source directory does not exist: $SOURCE_DIR"
 [[ -d "$KDIR" && -f "$KDIR/Makefile" ]] || fatal "kernel build tree is incomplete: $KDIR"
-actual_kver="$(make -s -C "$KDIR" kernelrelease)" || fatal "cannot read kernel release from $KDIR"
+actual_kver="$(make -s -C "$KDIR" ARCH="$ARCH" CROSS_COMPILE="$CROSS_COMPILE" kernelrelease)" || fatal "cannot read kernel release from $KDIR"
 [[ "$actual_kver" == "$KVER" ]] || fatal "KVER mismatch: requested $KVER, kernel tree reports $actual_kver"
 if [[ -f "$KDIR/include/config/auto.conf" ]]; then
     grep -Fq 'CONFIG_MODULES=y' "$KDIR/include/config/auto.conf" || fatal "target kernel has CONFIG_MODULES disabled"
