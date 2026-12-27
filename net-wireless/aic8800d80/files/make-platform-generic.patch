@@ -7,7 +7,7 @@ option is consumed by the USB parent, loader, FDRV and Bluetooth Makefiles.
 
 --- a/src/USB/driver_fw/drivers/aic8800/Makefile
 +++ b/src/USB/driver_fw/drivers/aic8800/Makefile
-@@ -16,7 +16,12 @@ export CONFIG_PLATFORM_ALLWINNER = n
+@@ -16,6 +16,11 @@ export CONFIG_PLATFORM_ALLWINNER = n
  export CONFIG_PLATFORM_AMLOGIC = n
  export CONFIG_PLATFORM_HI = n
 -export CONFIG_PLATFORM_UBUNTU = y
@@ -22,7 +22,7 @@ option is consumed by the USB parent, loader, FDRV and Bluetooth Makefiles.
  ARCH = arm64
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/Makefile
-@@ -356,7 +356,12 @@ CONFIG_PLATFORM_ALLWINNER ?= n
+@@ -356,6 +356,11 @@ CONFIG_PLATFORM_ALLWINNER ?= n
  CONFIG_PLATFORM_AMLOGIC ?= n
  CONFIG_PLATFORM_HI ?= n
 -CONFIG_PLATFORM_UBUNTU ?= y
@@ -37,7 +37,7 @@ option is consumed by the USB parent, loader, FDRV and Bluetooth Makefiles.
  ARCH := arm64
 --- a/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
 +++ b/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
-@@ -23,7 +23,12 @@ CONFIG_PLATFORM_ALLWINNER ?= n
+@@ -23,6 +23,11 @@ CONFIG_PLATFORM_ALLWINNER ?= n
  CONFIG_PLATFORM_AMLOGIC ?= n
  CONFIG_PLATFORM_HI ?= n
 -CONFIG_PLATFORM_UBUNTU ?= y
@@ -52,7 +52,7 @@ option is consumed by the USB parent, loader, FDRV and Bluetooth Makefiles.
  MODULE_NAME = aic_load_fw
 --- a/src/USB/driver_fw/drivers/aic_btusb/Makefile
 +++ b/src/USB/driver_fw/drivers/aic_btusb/Makefile
-@@ -22,7 +22,12 @@ CONFIG_PLATFORM_ROCKCHIP ?= n
+@@ -22,6 +22,11 @@ CONFIG_PLATFORM_ROCKCHIP ?= n
  CONFIG_PLATFORM_ALLWINNER ?= n
  CONFIG_PLATFORM_AMLOGIC ?= n
 -CONFIG_PLATFORM_UBUNTU ?= y
