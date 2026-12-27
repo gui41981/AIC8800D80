@@ -26,6 +26,15 @@ fatal() {
 
 [[ -d "$SOURCE_DIR" ]] || fatal "source directory does not exist: $SOURCE_DIR"
 [[ -d "$KDIR" && -f "$KDIR/Makefile" ]] || fatal "kernel build tree is incomplete: $KDIR"
+actual_kver="$(make -s -C "$KDIR" kernelrelease)" || fatal "cannot read kernel release from $KDIR"
+[[ "$actual_kver" == "$KVER" ]] || fatal "KVER mismatch: requested $KVER, kernel tree reports $actual_kver"
+if [[ -f "$KDIR/include/config/auto.conf" ]]; then
+    grep -Fq 'CONFIG_MODULES=y' "$KDIR/include/config/auto.conf" || fatal "target kernel has CONFIG_MODULES disabled"
+elif [[ -f "$KDIR/include/generated/autoconf.h" ]]; then
+    grep -Fq '#define CONFIG_MODULES 1' "$KDIR/include/generated/autoconf.h" || fatal "target kernel has CONFIG_MODULES disabled"
+else
+    fatal "kernel configuration headers are missing from $KDIR"
+fi
 [[ -f "$SOURCE_DIR/.aic8800-prepared-v2" ]] || fatal "run prepare-source.sh before building"
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || fatal "JOBS must be a positive integer"
 [[ "$BUILD_BT" == y || "$BUILD_BT" == n ]] || fatal "BUILD_BT must be y or n"
