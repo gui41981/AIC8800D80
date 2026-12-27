@@ -15,11 +15,11 @@ PREPARED_MARKER="$SOURCE_DIR/.aic8800-prepared-v${PREPARE_VERSION}"
 verify_prepared() {
     local fdrv="$SOURCE_DIR/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv"
     local loader="$SOURCE_DIR/src/USB/driver_fw/drivers/aic8800/aic_load_fw"
-    grep -Fq 'aicwf_usb_stop_rx' "$fdrv/aicwf_usb.c" &&
-    grep -Fq 'aicwf_rx_release' "$fdrv/aicwf_txrxif.c" &&
-    grep -Fq 'round_down(skb_tailroom(skb), 1024)' "$loader/aicwf_usb.c" &&
-    grep -Fq 'return -EBUSY;' "$fdrv/rwnx_main.c" &&
-    grep -Fq 'req->ie_len = sme->ie_len;' "$fdrv/rwnx_msg_tx.c"
+    grep -Fq 'aicwf_usb_stop_rx' "$fdrv/aicwf_usb.c" || return 1
+    grep -Fq 'aicwf_rx_release' "$fdrv/aicwf_txrxif.c" || return 1
+    grep -Fq 'round_down(skb_tailroom(skb), 1024)' "$loader/aicwf_usb.c" || return 1
+    grep -Fq 'return -EBUSY;' "$fdrv/rwnx_main.c" || return 1
+    grep -Fq 'req->ie_len = sme->ie_len;' "$fdrv/rwnx_msg_tx.c" || return 1
     python3 "${PATCH_DIR}/validate-source.py" "$SOURCE_DIR"
 }
 if [[ -e "$PREPARED_MARKER" ]]; then
