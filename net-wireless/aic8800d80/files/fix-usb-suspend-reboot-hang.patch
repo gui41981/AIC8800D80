@@ -105,10 +105,10 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/src/US
 @@ -2730,1 +2706,0 @@
 -    int retry = 5;
 @@ -2733,11 +2708,0 @@
--    AICWFDBG(LOGDEBUG, "%s in_interrupt:%d in_softirq:%d in_atomic:%d\\r\\n", __func__, (int)in_interrupt(), (int)in_softirq(), (int)in_atomic());
+-    AICWFDBG(LOGDEBUG, "%s in_interrupt:%d in_softirq:%d in_atomic:%d\r\n", __func__, (int)in_interrupt(), (int)in_softirq(), (int)in_atomic());
 -
 -    do{
--        AICWFDBG(LOGINFO, "aicwf_deinit_atomic is busy. waiting for 500ms retry:%d \\r\\n",
+-        AICWFDBG(LOGINFO, "aicwf_deinit_atomic is busy. waiting for 500ms retry:%d \r\n",
 -            retry);
 -        mdelay(500);
 -        retry--;
@@ -119,7 +119,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/src/US
 @@ -2745,5 +2709,1 @@
 -	atomic_set(&aicwf_deinit_atomic, 0);
 -	if(down_timeout(&aicwf_deinit_sem, msecs_to_jiffies(SEM_TIMOUT)) != 0){
--		AICWFDBG(LOGERROR, "%s semaphore waiting timeout\\r\\n", __func__);
+-		AICWFDBG(LOGERROR, "%s semaphore waiting timeout\r\n", __func__);
 -		goto deregister;
 -	}
 +	down(&aicwf_deinit_sem);
@@ -131,7 +131,7 @@ diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c b/src/US
 +		WRITE_ONCE(g_rwnx_plat->wait_disconnect_cb, true);
 @@ -2757,4 +2716,0 @@
 -	if(!g_rwnx_plat || !g_rwnx_plat->enabled){
--		AICWFDBG(LOGINFO, "g_rwnx_plat is not ready. waiting for 500ms\\r\\n");
+-		AICWFDBG(LOGINFO, "g_rwnx_plat is not ready. waiting for 500ms\r\n");
 -		mdelay(500);
 -	}
 @@ -2768,12 +2723,11 @@ void aicwf_usb_exit(void)

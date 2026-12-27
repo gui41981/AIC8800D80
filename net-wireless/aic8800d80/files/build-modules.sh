@@ -25,7 +25,7 @@ fatal() {
 }
 
 [[ -d "$SOURCE_DIR" ]] || fatal "source directory does not exist: $SOURCE_DIR"
-[[ -f "$SOURCE_DIR/.aic8800-prepared-v5" ]] || fatal "run prepare-source.sh v3 before building"
+[[ -f "$SOURCE_DIR/.aic8800-prepared-v6" ]] || fatal "run prepare-source.sh v3 before building"
 [[ -d "$KDIR" && -f "$KDIR/Makefile" ]] || fatal "kernel build tree is incomplete: $KDIR"
 
 actual_kver="$(make -s -C "$KDIR" ARCH="$ARCH" CROSS_COMPILE="$CROSS_COMPILE" kernelrelease)" ||
