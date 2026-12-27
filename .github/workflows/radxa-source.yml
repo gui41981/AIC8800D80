@@ -57,19 +57,20 @@ jobs:
           grep -Fq 'fix-connect-state-recovery.patch' net-wireless/aic8800d80/files/prepare-source.sh
           grep -Fq 'fix-usb-rx-lifecycle.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r49.ebuild
           grep -Fq 'fix-loader-bulk-rx-length.patch' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r50.ebuild
-          grep -Fq 'prepare-source.sh' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r62.ebuild
-          grep -Fq 'build-modules.sh' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r62.ebuild
-          grep -Fq 'CONFIG_PLATFORM_GENERIC=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r62.ebuild
-          grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r62.ebuild
+          grep -Fq 'prepare-source.sh' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r63.ebuild
+          grep -Fq 'build-modules.sh' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r63.ebuild
+          grep -Fq 'CONFIG_PLATFORM_GENERIC=y' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r63.ebuild
+          grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r63.ebuild
+          grep -Fq 'WIRELESS_EXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r63.ebuild
           grep -Fq 'fix-explicit-fallthrough.patch' net-wireless/aic8800d80/files/prepare-source.sh
           grep -Fq 'fix-priv-cmd-vmalloc-include.patch' net-wireless/aic8800d80/files/prepare-source.sh
           grep -Fq 'fix-cmd-queue-cfm-sync.py' net-wireless/aic8800d80/files/prepare-source.sh
           grep -Fq 'validate-source.py' net-wireless/aic8800d80/files/prepare-source.sh
           grep -Fq 'cfg80211_wext->standard[i]' net-wireless/aic8800d80/files/use-cfg80211-wext-compat.patch
           grep -Fq 'down(&aicwf_deinit_sem);' net-wireless/aic8800d80/files/fix-usb-suspend-reboot-hang.patch
-          grep -Fq '.aic8800-prepared-v11' net-wireless/aic8800d80/files/build-modules.sh
-          ! grep -Fq '.aic8800-prepared-v10' net-wireless/aic8800d80/files/build-modules.sh
-          grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r62.ebuild
+          grep -Fq '.aic8800-prepared-v12' net-wireless/aic8800d80/files/build-modules.sh
+          ! grep -Fq '.aic8800-prepared-v11' net-wireless/aic8800d80/files/build-modules.sh
+          grep -Fq 'CFG80211_WEXT' net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r63.ebuild
           grep -Fq 'ret = PTR_ERR(bus_if->busrx_thread);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
           grep -Fq 'vfree(usb_dev->usb_rx_buf);' source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
           test -f source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/Makefile
@@ -306,9 +307,10 @@ jobs:
           export CC=gcc-11
           export HOSTCC=gcc-11
           make ARCH=x86 CC=gcc-11 HOSTCC=gcc-11 ${{ matrix.config }}
-          scripts/config --enable MODULES --enable USB --enable WIRELESS --module CFG80211 --enable CFG80211_WEXT --enable WEXT_CORE --enable FW_LOADER --module BT
+          scripts/config --enable MODULES --enable USB --enable WIRELESS --enable WIRELESS_EXT --module CFG80211 --enable CFG80211_WEXT --enable WEXT_CORE --enable FW_LOADER --module BT
           make ARCH=x86 CC=gcc-11 HOSTCC=gcc-11 olddefconfig
           grep -Fq 'CONFIG_MODULES=y' .config
+          grep -Fq 'CONFIG_WIRELESS_EXT=y' .config
           grep -Fq 'CONFIG_CFG80211_WEXT=y' .config
           grep -Eq '^CONFIG_CFG80211=(y|m)$' .config
           grep -Eq '^CONFIG_BT=(y|m)$' .config

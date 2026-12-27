@@ -1,13 +1,23 @@
 diff --git a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_msg_tx.c
-@@ -619,3 +619,3 @@ int rwnx_send_add_if(struct rwnx_hw *rwnx_hw, const unsigned char *mac,
+@@ -24,1 +24,8 @@
+ #include "rwnx_strs.h"
++
++#ifndef fallthrough
++#if defined(__GNUC__) && __GNUC__ >= 7
++#define fallthrough __attribute__((__fallthrough__))
++#else
++#define fallthrough do { } while (0) /* fall through */
++#endif
++#endif
+@@ -619,3 +626,3 @@ int rwnx_send_add_if(struct rwnx_hw *rwnx_hw, const unsigned char *mac,
      case NL80211_IFTYPE_P2P_CLIENT:
          add_if_req_param->p2p = true;
 -        // no break
-+        /* fall through */
-@@ -632,3 +632,3 @@ int rwnx_send_add_if(struct rwnx_hw *rwnx_hw, const unsigned char *mac,
++        fallthrough;
+@@ -632,3 +639,3 @@ int rwnx_send_add_if(struct rwnx_hw *rwnx_hw, const unsigned char *mac,
      case NL80211_IFTYPE_P2P_GO:
          add_if_req_param->p2p = true;
 -        // no break
-+        /* fall through */
++        fallthrough;

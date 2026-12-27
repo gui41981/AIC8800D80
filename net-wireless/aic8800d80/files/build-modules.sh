@@ -25,7 +25,7 @@ fatal() {
 }
 
 [[ -d "$SOURCE_DIR" ]] || fatal "source directory does not exist: $SOURCE_DIR"
-[[ -f "$SOURCE_DIR/.aic8800-prepared-v11" ]] || fatal "run prepare-source.sh v3 before building"
+[[ -f "$SOURCE_DIR/.aic8800-prepared-v12" ]] || fatal "run the current prepare-source.sh before building"
 [[ -d "$KDIR" && -f "$KDIR/Makefile" ]] || fatal "kernel build tree is incomplete: $KDIR"
 
 actual_kver="$(make -s -C "$KDIR" ARCH="$ARCH" CROSS_COMPILE="$CROSS_COMPILE" kernelrelease)" ||
@@ -52,6 +52,7 @@ if [[ -f "$AUTO_CONF" ]]; then
         grep -Eq '^CONFIG_BT=(y|m)$' "$AUTO_CONF" || fatal "target kernel lacks Bluetooth core"
     fi
     if [[ "$CONFIG_USE_WIRELESS_EXT" == y ]]; then
+        grep -Fq 'CONFIG_WIRELESS_EXT=y' "$AUTO_CONF" || fatal "WEXT requested but target kernel lacks CONFIG_WIRELESS_EXT"
         grep -Fq 'CONFIG_CFG80211_WEXT=y' "$AUTO_CONF" ||
             fatal "WEXT requested but target kernel lacks CONFIG_CFG80211_WEXT"
     fi
@@ -66,6 +67,7 @@ elif [[ -f "$AUTOCONF" ]]; then
         grep -Eq '#define CONFIG_BT(_MODULE)? 1' "$AUTOCONF" || fatal "target kernel lacks Bluetooth core"
     fi
     if [[ "$CONFIG_USE_WIRELESS_EXT" == y ]]; then
+        grep -Fq '#define CONFIG_WIRELESS_EXT 1' "$AUTOCONF" || fatal "WEXT requested but target kernel lacks CONFIG_WIRELESS_EXT"
         grep -Fq '#define CONFIG_CFG80211_WEXT 1' "$AUTOCONF" ||
             fatal "WEXT requested but target kernel lacks CONFIG_CFG80211_WEXT"
     fi
