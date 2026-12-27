@@ -3,7 +3,7 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_txrxif.c
-@@ -82,114 +82,118 @@
+@@ -82,115 +82,107 @@
 -int aicwf_bus_init(uint bus_hdrlen, struct device *dev)
 -{
 -    int ret = 0;
@@ -171,23 +171,11 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 +        AICWFDBG(LOGERROR, "aicwf_bustx_thread run fail: %d\\n", ret);
 +    }
 +
-+#if 1
-+	//waiting for rx/tx thread init finish
-+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 14, 0)
-+	if (!ret)
-+	while(bus_if->busrx_thread->__state != TASK_INTERRUPTIBLE ||
-+		bus_if->bustx_thread->__state != TASK_INTERRUPTIBLE)
-+#else
-+	if (!ret)
-+	while(bus_if->busrx_thread->state != TASK_INTERRUPTIBLE ||
-+		bus_if->bustx_thread->state != TASK_INTERRUPTIBLE)
-+#endif
-+	{
-+		AICWFDBG(LOGINFO, "%s waiting for rx/tx thread init finish \r\n", __func__);
-+		msleep(100);
-+	}
-+	//waiting for rx/tx thread Initialization finish
-+#endif
+++    /*
++     * The worker completions were initialized before kthread_run().
++     * Completion tokens are retained even if a worker has not started yet;
++     * there is no need to poll task->__state or wait for scheduler state.
++     */
 +	
 +#ifdef CONFIG_USB_MSG_IN_EP
 +	if(!ret && bus_if->bus_priv.usb->msg_in_pipe)
@@ -238,7 +226,7 @@ Subject: [PATCH] aic8800: harden USB probe and bus thread lifecycle
 +
 --- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
 +++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aicwf_usb.c
-@@ -2405,189 +2405,198 @@
+@@ -2405,191 +2405,200 @@
 -static int aicwf_usb_probe(struct usb_interface *intf, const struct usb_device_id *id)
 -{
 -    int ret = 0;
