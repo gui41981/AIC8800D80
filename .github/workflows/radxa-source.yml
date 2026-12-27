@@ -86,6 +86,8 @@ jobs:
           irqs = (root / "rwnx_irqs.c").read_text()
           defs = (root / "rwnx_defs.h").read_text()
           host = (root / "usb_host.c").read_text()
+          msg_tx = (root / "rwnx_msg_tx.c").read_text()
+          msg_rx = (root / "rwnx_msg_rx.c").read_text()
           loader = Path("source/src/USB/driver_fw/drivers/aic8800/aic_load_fw/aicwf_usb.c").read_text()
 
           # RX callbacks must be quiesced before platform state is destroyed;
@@ -134,7 +136,20 @@ jobs:
           msg_ready = main.index("smp_store_release(&rwnx_hw->usbdev->msg_ready, true)")
           ic_init = main.index("rwnx_ic_system_init(rwnx_hw)")
           assert msg_ready < ic_init
-          print("USB RX readiness and staged teardown verified")
+          # WPS PBC/PIN are user-space WSC flows; preserve the complete IE path to and from firmware.
+          connect_start = main.index("static int rwnx_cfg80211_connect(")
+          connect_end = main.index("static int rwnx_cfg80211_disconnect(", connect_start)
+          connect = main[connect_start:connect_end]
+          assert "rwnx_send_sm_connect_req(rwnx_hw, rwnx_vif, sme, &sm_connect_cfm)" in connect
+          assert "sme->ie_len > sizeof(req->ie_buf)" in msg_tx
+          assert "memcpy(req->ie_buf, sme->ie, sme->ie_len)" in msg_tx
+          assert "req->ie_len = sme->ie_len" in msg_tx
+          assert "req_ie = (const u8 *)ind->assoc_ie_buf;" in msg_rx
+          assert "rsp_ie = req_ie + ind->assoc_req_ie_len;" in msg_rx
+          assert "cfg80211_connect_result(dev, (const u8 *)ind->bssid.array, req_ie," in msg_rx
+          assert "ind->assoc_req_ie_len, rsp_ie," in msg_rx
+          assert "ind->assoc_rsp_ie_len" in msg_rx
+          print("USB RX lifecycle and WPS IE transport verified")
           PY
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-worker-only.patch"
           patch --batch --forward -p1 -d source -i "$GITHUB_WORKSPACE/net-wireless/aic8800d80/files/usb-async-cmd-serialize.patch"
