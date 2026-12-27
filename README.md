@@ -1,8 +1,8 @@
 # AIC8800D80 Linux driver integration
 
 This repository is the source of truth for the AIC8800D80 Linux driver
-integration and its distribution packaging. The source preparation pipeline is now shared with the Gentoo ebuild; module-build
-and distribution packaging adapters are the next separation step.
+integration and its distribution packaging. The source preparation and module-build entry points are now shared with the Gentoo
+ebuild; Debian/DKMS and DSM packaging adapters remain to be implemented.
 
 ## Source lineage
 
@@ -74,11 +74,12 @@ association still requires hardware validation.
 ## Gentoo packaging
 
 The current Gentoo adapter is
-`net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r51.ebuild`. It calls
+`net-wireless/aic8800d80/aic8800d80-5.0_p20261208-r52.ebuild`. It calls
 `files/prepare-source.sh`, which applies the shared patch series and source
-transformations without Portage-specific commands. The same script can be
-called by Debian/DKMS and DSM packaging. The ebuild then builds and installs the
-three modules using Gentoo's kernel-module integration.
+transformations without Portage-specific commands. It uses
+`files/build-modules.sh` for the Wi-Fi modules and Gentoo's `linux-mod-r1`
+integration for Bluetooth. Debian/DKMS and DSM packaging can call the same
+build script with `BUILD_BT=y`.
 
 ## Validation boundaries
 
