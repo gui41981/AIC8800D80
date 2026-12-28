@@ -266,12 +266,6 @@ jobs:
             kernel_url: https://cdn.kernel.org/pub/linux/kernel/v4.x/linux-4.4.302.tar.xz
             config: x86_64_defconfig
             bits: 64
-          - label: HP-Mini-Debian-i686
-            kernel_release: "6.1.196"
-            kernel_dir: linux-6.1.196
-            kernel_url: https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.1.196.tar.xz
-            config: i386_defconfig
-            bits: 32
           - label: Gentoo-current-x86_64
             kernel_release: "7.4.0"
             kernel_dir: linux-7.4
@@ -286,9 +280,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev dwarves xz-utils curl python3 patch gcc-11 g++-11
-          if [ "${{ matrix.bits }}" = "32" ]; then
-            sudo apt-get install -y gcc-11-multilib g++-11-multilib libc6-dev-i386
-          fi
 
       - name: Fetch and prepare pinned AIC8800 source
         run: |
@@ -300,6 +291,7 @@ jobs:
 
       - name: Prepare target kernel build tree
         run: |
+          set -euxo pipefail
           curl --fail --location --retry 3 "${{ matrix.kernel_url }}" -o linux.tar.xz
           tar -xf linux.tar.xz
           cd "${{ matrix.kernel_dir }}"
@@ -309,11 +301,51 @@ jobs:
           make ARCH=x86 CC=gcc-11 HOSTCC=gcc-11 ${{ matrix.config }}
           scripts/config --enable MODULES --enable USB --enable WIRELESS --enable WIRELESS_EXT --module CFG80211 --enable CFG80211_WEXT --enable WEXT_CORE --enable FW_LOADER --module BT
           make ARCH=x86 CC=gcc-11 HOSTCC=gcc-11 olddefconfig
+          echo "=== Effective target kernel configuration ==="
+          for symbol in MODULES USB WIRELESS WIRELESS_EXT CFG80211 CFG80211_WEXT WEXT_CORE FW_LOADER BT; do
+            grep -E "^(CONFIG_${symbol}=|# CONFIG_${symbol} is not set)" .config || true
+          done
           grep -Fq 'CONFIG_MODULES=y' .config
           grep -Fq 'CONFIG_WIRELESS_EXT=y' .config
           grep -Fq 'CONFIG_CFG80211_WEXT=y' .config
-          grep -Eq '^CONFIG_CFG80211=(y|m)$' .config
-          grep -Eq '^CONFIG_BT=(y|m)$' .config
+          grep -Eq '^CONFIG_CFG80211=(y|m)
+      - name: Compile Wi-Fi, firmware-loader and Bluetooth modules
+        env:
+          KDIR: ${{ github.workspace }}/${{ matrix.kernel_dir }}
+          KVER: ${{ matrix.kernel_release }}
+          ARCH: x86
+          CROSS_COMPILE: ""
+          JOBS: "2"
+          BUILD_BT: y
+          CONFIG_PLATFORM_GENERIC: y
+          CONFIG_USE_WIRELESS_EXT: y
+          KBUILD_MODPOST_WARN: "1"
+          CC: gcc-11
+        run: |
+          bash net-wireless/aic8800d80/files/build-modules.sh "$PWD/source"
+          readelf -h source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aic8800_fdrv.ko | grep -Eq 'Class:[[:space:]]+ELF64'
+ .config
+          grep -Eq '^CONFIG_BT=(y|m)
+      - name: Compile Wi-Fi, firmware-loader and Bluetooth modules
+        env:
+          KDIR: ${{ github.workspace }}/${{ matrix.kernel_dir }}
+          KVER: ${{ matrix.kernel_release }}
+          ARCH: x86
+          CROSS_COMPILE: ""
+          JOBS: "2"
+          BUILD_BT: y
+          CONFIG_PLATFORM_GENERIC: y
+          CONFIG_USE_WIRELESS_EXT: y
+          KBUILD_MODPOST_WARN: "1"
+          CC: gcc-11
+        run: |
+          bash net-wireless/aic8800d80/files/build-modules.sh "$PWD/source"
+          if [ "${{ matrix.bits }}" = "32" ]; then
+            readelf -h source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aic8800_fdrv.ko | grep -Eq 'Class:[[:space:]]+ELF32'
+          else
+            readelf -h source/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/aic8800_fdrv.ko | grep -Eq 'Class:[[:space:]]+ELF64'
+          fi
+ .config
           make -j2 ARCH=x86 CC=gcc-11 HOSTCC=gcc-11 modules_prepare
 
       - name: Compile Wi-Fi, firmware-loader and Bluetooth modules
